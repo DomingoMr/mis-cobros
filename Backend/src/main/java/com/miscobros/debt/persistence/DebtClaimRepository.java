@@ -1,0 +1,246 @@
+package com.miscobros.debt.persistence;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.miscobros.commitment.application.CommitmentResult;
+import com.miscobros.debt.application.DebtPayload;
+import com.miscobros.debt.domain.BlockchainStatus;
+import com.miscobros.debt.domain.DebtLifecycleStatus;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class DebtClaimRepository {
+    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final ObjectMapper objectMapper;
+
+    DebtClaimRepository(NamedParameterJdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.objectMapper = objectMapper;
+    }
+
+    public void insertDebt(UUID debtId, DebtPayload payload, CommitmentResult commitment) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+            .addValue("id", debtId)
+            .addValue("status", DebtLifecycleStatus.ACTIVE.name())
+            .addValue("blockchainStatus", BlockchainStatus.PENDING_ONCHAIN.name())
+            .addValue("currentVersion", 1)
+            .addValue("debtorName", payload.debtorName())
+            .addValue("debtorTaxId", payload.debtorTaxId())
+            .addValue("debtorPostalAddress", payload.debtorPostalAddress())
+            .addValue("debtorEmail", payload.debtorEmail())
+            .addValue("debtorPhone", payload.debtorPhone())
+            .addValue("creditorEmail", payload.creditorEmail())
+            .addValue("creditorPhone", payload.creditorPhone())
+            .addValue("creditorIban", payload.creditorIban())
+            .addValue("amount", payload.amount())
+            .addValue("originDate", payload.originDate())
+            .addValue("reason", payload.reason())
+            .addValue("disclaimerAccepted", payload.disclaimerAccepted())
+            .addValue("disclaimerAcceptedAt", OffsetDateTime.now(ZoneOffset.UTC))
+            .addValue("onchainDebtId", commitment.onchainDebtId())
+            .addValue("commitment", commitment.commitment())
+            .addValue("algorithm", commitment.algorithm())
+            .addValue("keyId", commitment.keyId())
+            .addValue("schemaVersion", commitment.schemaVersion());
+
+        jdbcTemplate.update("""
+            insert into debts (
+                id, status, blockchain_status, current_version,
+                debtor_name, debtor_tax_id, debtor_postal_address, debtor_email, debtor_phone,
+                creditor_email, creditor_phone, creditor_iban,
+                amount, origin_date, reason,
+                disclaimer_accepted, disclaimer_accepted_at,
+                onchain_debt_id, current_commitment,
+                commitment_algorithm, commitment_key_id, commitment_schema_version
+            ) values (
+                :id, :status, :blockchainStatus, :currentVersion,
+                :debtorName, :debtorTaxId, :debtorPostalAddress, :debtorEmail, :debtorPhone,
+                :creditorEmail, :creditorPhone, :creditorIban,
+                :amount, :originDate, :reason,
+                :disclaimerAccepted, :disclaimerAcceptedAt,
+                :onchainDebtId, :commitment,
+                :algorithm, :keyId, :schemaVersion
+            )
+            """, params);
+    }
+
+    public void insertVersion(UUID versionId, UUID debtId, CommitmentResult commitment) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+            .addValue("id", versionId)
+            .addValue("debtId", debtId)
+            .addValue("version", 1)
+            .addValue("payloadDigest", commitment.payloadDigest())
+            .addValue("salt", commitment.salt())
+            .addValue("commitment", commitment.commitment())
+            .addValue("algorithm", commitment.algorithm())
+            .addValue("keyId", commitment.keyId())
+            .addValue("schemaVersion", commitment.schemaVersion());
+
+        jdbcTemplate.update("""
+            insert into debt_versions (
+                id, debt_id, version, payload_digest, salt, commitment,
+                commitment_algorithm, commitment_key_id, commitment_schema_version
+            ) values (
+                :id, :debtId, :version, :payloadDigest, :salt, :commitment,
+                :algorithm, :keyId, :schemaVersion
+            )
+            """, params);
+    }
+
+    public void insertOutbox(UUID outboxId, UUID debtId, String onchainDebtId, String commitment) {
+        String payload = writeJson(Map.of(
+            "debtId", debtId.toString(),
+            "onchainDebtId", onchainDebtId,
+            "commitment", commitment));
+
+        jdbcTemplate.update("""
+            insert into outbox_events (id, aggregate_id, event_type, payload, status)
+            values (:id, :aggregateId, 'CREATE_DEBT_ONCHAIN', :payload, 'PENDING')
+            """, new MapSqlParameterSource()
+            .addValue("id", outboxId)
+            .addValue("aggregateId", debtId)
+            .addValue("payload", payload));
+    }
+
+    public void insertBlockchainTransaction(UUID transactionId, UUID debtId) {
+        jdbcTemplate.update("""
+            insert into blockchain_transactions (id, debt_id, action, status)
+            values (:id, :debtId, 'CREATE_DEBT', 'PENDING')
+            """, new MapSqlParameterSource()
+            .addValue("id", transactionId)
+            .addValue("debtId", debtId));
+    }
+
+    public void insertAudit(UUID auditId, UUID debtId) {
+        jdbcTemplate.update("""
+            insert into audit_log (id, aggregate_id, action, actor, details)
+            values (:id, :aggregateId, 'DEBT_CREATED', 'local-user', :details)
+            """, new MapSqlParameterSource()
+            .addValue("id", auditId)
+            .addValue("aggregateId", debtId)
+            .addValue("details", writeJson(Map.of("source", "frontend"))));
+    }
+
+    public void insertIdempotencyRecord(String idempotencyKey, String requestHash, UUID debtId) {
+        jdbcTemplate.update("""
+            insert into idempotency_records (idempotency_key, request_hash, debt_id)
+            values (:idempotencyKey, :requestHash, :debtId)
+            """, new MapSqlParameterSource()
+            .addValue("idempotencyKey", idempotencyKey)
+            .addValue("requestHash", requestHash)
+            .addValue("debtId", debtId));
+    }
+
+    public Optional<IdempotencyRecord> findIdempotencyRecord(String idempotencyKey) {
+        return jdbcTemplate.query("""
+            select idempotency_key, request_hash, debt_id
+            from idempotency_records
+            where idempotency_key = :idempotencyKey
+            """, new MapSqlParameterSource("idempotencyKey", idempotencyKey), (rs, rowNum) ->
+            new IdempotencyRecord(
+                rs.getString("idempotency_key"),
+                rs.getString("request_hash"),
+                rs.getObject("debt_id", UUID.class)))
+            .stream()
+            .findFirst();
+    }
+
+    public Optional<DebtClaimRecord> findResponseById(UUID id) {
+        return jdbcTemplate.query("""
+            select d.id, d.status, d.blockchain_status, d.onchain_debt_id, d.current_commitment,
+                   bt.tx_hash, d.amount, d.origin_date, d.created_at
+            from debts d
+            left join blockchain_transactions bt on bt.debt_id = d.id and bt.action = 'CREATE_DEBT'
+            where d.id = :id
+            """, new MapSqlParameterSource("id", id), (rs, rowNum) -> toRecord(rs))
+            .stream()
+            .findFirst();
+    }
+
+    public Optional<PendingBlockchainDebt> findPendingBlockchainDebt(UUID id) {
+        return jdbcTemplate.query("""
+            select id, onchain_debt_id, current_commitment
+            from debts
+            where id = :id and blockchain_status = 'PENDING_ONCHAIN'
+            """, new MapSqlParameterSource("id", id), (rs, rowNum) ->
+            new PendingBlockchainDebt(
+                rs.getObject("id", UUID.class),
+                rs.getString("onchain_debt_id"),
+                rs.getString("current_commitment")))
+            .stream()
+            .findFirst();
+    }
+
+    public void markBlockchainSent(UUID debtId, long chainId, String contractAddress, String fromAddress, String txHash) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+            .addValue("debtId", debtId)
+            .addValue("chainId", chainId)
+            .addValue("contractAddress", contractAddress)
+            .addValue("fromAddress", fromAddress)
+            .addValue("txHash", txHash);
+
+        jdbcTemplate.update("""
+            update debts
+            set blockchain_status = 'SENT', updated_at = now()
+            where id = :debtId
+            """, params);
+        jdbcTemplate.update("""
+            update blockchain_transactions
+            set status = 'SENT', chain_id = :chainId, contract_address = :contractAddress,
+                from_address = :fromAddress, tx_hash = :txHash, attempts = attempts + 1, updated_at = now()
+            where debt_id = :debtId and action = 'CREATE_DEBT'
+            """, params);
+        jdbcTemplate.update("""
+            update outbox_events
+            set status = 'SENT', attempts = attempts + 1, updated_at = now()
+            where aggregate_id = :debtId and event_type = 'CREATE_DEBT_ONCHAIN'
+            """, params);
+    }
+
+    public void markBlockchainFailed(UUID debtId, String message) {
+        jdbcTemplate.update("""
+            update debts
+            set blockchain_status = 'FAILED_RETRYABLE', updated_at = now()
+            where id = :debtId
+            """, new MapSqlParameterSource("debtId", debtId));
+        jdbcTemplate.update("""
+            update blockchain_transactions
+            set status = 'FAILED_RETRYABLE', error_message = :message, attempts = attempts + 1, updated_at = now()
+            where debt_id = :debtId and action = 'CREATE_DEBT'
+            """, new MapSqlParameterSource()
+            .addValue("debtId", debtId)
+            .addValue("message", message));
+    }
+
+    private DebtClaimRecord toRecord(ResultSet rs) throws SQLException {
+        return new DebtClaimRecord(
+            rs.getObject("id", UUID.class),
+            rs.getString("status"),
+            rs.getString("blockchain_status"),
+            rs.getString("onchain_debt_id"),
+            rs.getString("current_commitment"),
+            rs.getString("tx_hash"),
+            rs.getBigDecimal("amount"),
+            rs.getObject("origin_date", java.time.LocalDate.class),
+            rs.getTimestamp("created_at").toInstant());
+    }
+
+    private String writeJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Could not serialize JSON payload", exception);
+        }
+    }
+
+    public record IdempotencyRecord(String idempotencyKey, String requestHash, UUID debtId) {
+    }
+}

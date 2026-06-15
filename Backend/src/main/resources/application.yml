@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: miscobros-backend
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/miscobros}
+    username: ${DATABASE_USERNAME:miscobros}
+    password: ${DATABASE_PASSWORD:miscobros_dev_password}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+miscobros:
+  blockchain:
+    enabled: ${BLOCKCHAIN_ENABLED:false}
+    chain-id: ${POLYGON_CHAIN_ID:80002}
+    rpc-url: ${POLYGON_RPC_URL:}
+    debt-registry-address: ${DEBT_REGISTRY_ADDRESS:}
+    relayer-from-address: ${RELAYER_FROM_ADDRESS:}
+    relayer-private-key: ${RELAYER_PRIVATE_KEY:}
+    gas-limit: ${POLYGON_GAS_LIMIT:250000}
+  security:
+    oidc-issuer-uri: ${OIDC_ISSUER_URI:}
+    oidc-client-id: ${OIDC_CLIENT_ID:}
+  crypto:
+    kms-key-id: ${KMS_KEY_ID:local-dev-key}
+  billing:
+    stripe-secret-key: ${STRIPE_SECRET_KEY:}
+    stripe-webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
