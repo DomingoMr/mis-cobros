@@ -29,6 +29,12 @@ export type CreateDebtResponse = {
   amount: number;
   originDate: string;
   createdAt: string;
+  notificationSchedule: Array<{
+    sequenceNumber: number;
+    scheduledDate: string;
+    channels: string[];
+    status: "PENDING" | "SENT" | "FAILED_RETRYABLE" | "PARTIAL";
+  }>;
 };
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
@@ -50,4 +56,3 @@ export async function createDebt(request: CreateDebtRequest): Promise<CreateDebt
 
   return response.json() as Promise<CreateDebtResponse>;
 }
-

@@ -3,6 +3,7 @@ package com.miscobros.debt.api;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public record CreateDebtResponse(
@@ -14,7 +15,7 @@ public record CreateDebtResponse(
     String transactionHash,
     BigDecimal amount,
     LocalDate originDate,
-    Instant createdAt
+    Instant createdAt,
+    List<NotificationScheduleItemResponse> notificationSchedule
 ) {
 }
-

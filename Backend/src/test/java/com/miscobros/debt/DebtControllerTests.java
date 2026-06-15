@@ -30,7 +30,12 @@ class DebtControllerTests {
             .andExpect(jsonPath("$.status").value("ACTIVE"))
             .andExpect(jsonPath("$.blockchainStatus").value("PENDING_ONCHAIN"))
             .andExpect(jsonPath("$.onchainDebtId").exists())
-            .andExpect(jsonPath("$.commitment").exists());
+            .andExpect(jsonPath("$.commitment").exists())
+            .andExpect(jsonPath("$.notificationSchedule").isArray())
+            .andExpect(jsonPath("$.notificationSchedule[0].scheduledDate").exists())
+            .andExpect(jsonPath("$.notificationSchedule[0].channels[0]").value("EMAIL"))
+            .andExpect(jsonPath("$.notificationSchedule[0].channels[1]").value("SMS"))
+            .andExpect(jsonPath("$.notificationSchedule[0].status").value("PENDING"));
     }
 
     @Test
@@ -81,4 +86,3 @@ class DebtControllerTests {
             """.formatted(reason);
     }
 }
-

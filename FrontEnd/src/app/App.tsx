@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Scale } from "lucide-react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { DebtClaimDetailPage } from "../debts/DebtClaimDetailPage";
 import { DebtClaimsHomePage } from "../debts/DebtClaimsHomePage";
 import { NewDebtClaimPage } from "../debts/NewDebtClaimPage";
 
@@ -29,10 +30,10 @@ export function App() {
           <Routes>
             <Route path="/" element={<DebtClaimsHomePage />} />
             <Route path="/reclamaciones/nueva" element={<NewDebtClaimPage />} />
+            <Route path="/reclamaciones/:debtId" element={<DebtClaimDetailPage />} />
           </Routes>
         </div>
       </BrowserRouter>
     </QueryClientProvider>
   );
 }
-

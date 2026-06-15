@@ -3,12 +3,15 @@ package com.miscobros.debt.persistence;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.miscobros.commitment.application.CommitmentResult;
 import com.miscobros.debt.application.DebtPayload;
+import com.miscobros.debt.application.NotificationScheduleDate;
 import com.miscobros.debt.domain.BlockchainStatus;
 import com.miscobros.debt.domain.DebtLifecycleStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -129,6 +132,35 @@ public class DebtClaimRepository {
             .addValue("details", writeJson(Map.of("source", "frontend"))));
     }
 
+    public void insertNotificationSchedule(UUID debtId, List<NotificationScheduleDate> schedule) {
+        List<MapSqlParameterSource> batch = new ArrayList<>();
+        for (NotificationScheduleDate scheduleDate : schedule) {
+            batch.add(notificationScheduleParams(debtId, scheduleDate, "EMAIL"));
+            batch.add(notificationScheduleParams(debtId, scheduleDate, "SMS"));
+        }
+
+        jdbcTemplate.batchUpdate("""
+            insert into debt_notification_schedule (
+                id, debt_id, sequence_number, scheduled_date, channel, status
+            ) values (
+                :id, :debtId, :sequenceNumber, :scheduledDate, :channel, 'PENDING'
+            )
+            """, batch.toArray(MapSqlParameterSource[]::new));
+    }
+
+    private MapSqlParameterSource notificationScheduleParams(
+        UUID debtId,
+        NotificationScheduleDate scheduleDate,
+        String channel
+    ) {
+        return new MapSqlParameterSource()
+            .addValue("id", UUID.randomUUID())
+            .addValue("debtId", debtId)
+            .addValue("sequenceNumber", scheduleDate.sequenceNumber())
+            .addValue("scheduledDate", scheduleDate.scheduledDate())
+            .addValue("channel", channel);
+    }
+
     public void insertIdempotencyRecord(String idempotencyKey, String requestHash, UUID debtId) {
         jdbcTemplate.update("""
             insert into idempotency_records (idempotency_key, request_hash, debt_id)
@@ -151,6 +183,20 @@ public class DebtClaimRepository {
                 rs.getObject("debt_id", UUID.class)))
             .stream()
             .findFirst();
+    }
+
+    public List<NotificationScheduleRecord> findNotificationScheduleByDebtId(UUID debtId) {
+        return jdbcTemplate.query("""
+            select sequence_number, scheduled_date, channel, status
+            from debt_notification_schedule
+            where debt_id = :debtId
+            order by sequence_number asc, channel asc
+            """, new MapSqlParameterSource("debtId", debtId), (rs, rowNum) ->
+            new NotificationScheduleRecord(
+                rs.getInt("sequence_number"),
+                rs.getObject("scheduled_date", java.time.LocalDate.class),
+                rs.getString("channel"),
+                rs.getString("status")));
     }
 
     public Optional<DebtClaimRecord> findResponseById(UUID id) {

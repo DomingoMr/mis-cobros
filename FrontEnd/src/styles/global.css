@@ -173,6 +173,15 @@ textarea {
   color: #3157d4;
 }
 
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 28px;
+  color: #3157d4;
+  font-weight: 800;
+}
+
 .page-heading {
   margin-bottom: 32px;
 }
@@ -328,6 +337,83 @@ textarea {
   color: #166534;
 }
 
+.notification-calendar {
+  margin-top: 28px;
+}
+
+.calendar-months {
+  display: grid;
+  gap: 18px;
+}
+
+.calendar-month {
+  border: 1px solid #dde3ec;
+  border-radius: 8px;
+  background: #fbfcfe;
+  padding: 18px;
+}
+
+.calendar-month h3 {
+  margin: 0 0 16px;
+  color: #111827;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  text-transform: capitalize;
+}
+
+.calendar-weekdays,
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(32px, 1fr));
+  gap: 8px;
+}
+
+.calendar-weekdays {
+  margin-bottom: 8px;
+}
+
+.calendar-weekdays span {
+  color: #6b7280;
+  font-size: 0.82rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+.calendar-day {
+  display: inline-grid;
+  min-height: 38px;
+  place-items: center;
+  border-radius: 999px;
+  color: #374151;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.calendar-day.empty {
+  color: transparent;
+}
+
+.calendar-day.scheduled {
+  background: #16a34a;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px #dcfce7;
+}
+
+.calendar-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.calendar-summary span {
+  border-radius: 999px;
+  background: #eefdf3;
+  color: #166534;
+  font-size: 0.88rem;
+  font-weight: 800;
+  padding: 7px 10px;
+}
+
 .form-actions {
   display: flex;
   justify-content: flex-end;
@@ -339,6 +425,44 @@ textarea {
 
 .spin {
   animation: spin 0.9s linear infinite;
+}
+
+.detail-placeholder {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  border: 1px solid #e1e5eb;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 28px;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 8%);
+}
+
+.detail-placeholder > svg {
+  width: 32px;
+  height: 32px;
+  color: #3157d4;
+}
+
+.detail-placeholder h1 {
+  margin: 0 0 8px;
+  font-size: 1.75rem;
+}
+
+.detail-placeholder p {
+  margin: 0 0 16px;
+  color: #6b7280;
+  font-size: 1.05rem;
+}
+
+.detail-placeholder code {
+  display: inline-block;
+  border-radius: 8px;
+  background: #f3f6fb;
+  color: #374151;
+  font-size: 0.95rem;
+  font-weight: 800;
+  padding: 8px 10px;
 }
 
 @keyframes spin {
@@ -385,5 +509,19 @@ textarea {
   .secondary-button {
     width: 100%;
   }
-}
 
+  .calendar-month {
+    padding: 14px;
+  }
+
+  .calendar-weekdays,
+  .calendar-grid {
+    gap: 5px;
+    grid-template-columns: repeat(7, minmax(28px, 1fr));
+  }
+
+  .calendar-day {
+    min-height: 34px;
+    font-size: 0.88rem;
+  }
+}

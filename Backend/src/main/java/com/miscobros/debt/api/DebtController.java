@@ -4,6 +4,7 @@ import com.miscobros.blockchain.application.BlockchainSubmissionService;
 import com.miscobros.debt.application.DebtCreationService;
 import com.miscobros.debt.application.DebtCreationService.IdempotencyConflictException;
 import com.miscobros.debt.application.DebtCreationService.MissingIdempotencyKeyException;
+import com.miscobros.debt.application.DebtResponseMapper;
 import com.miscobros.debt.persistence.DebtClaimRepository;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -44,16 +45,9 @@ public class DebtController {
             blockchainSubmissionService.submitCreateDebtIfConfigured(result.response().id());
         }
         CreateDebtResponse response = repository.findResponseById(result.response().id())
-            .map(record -> new CreateDebtResponse(
-                record.id(),
-                record.status(),
-                record.blockchainStatus(),
-                record.onchainDebtId(),
-                record.commitment(),
-                record.transactionHash(),
-                record.amount(),
-                record.originDate(),
-                record.createdAt()))
+            .map(record -> DebtResponseMapper.toResponse(
+                record,
+                repository.findNotificationScheduleByDebtId(record.id())))
             .orElse(result.response());
 
         return ResponseEntity
@@ -79,4 +73,3 @@ public class DebtController {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 }
-
