@@ -1,7 +1,7 @@
 import { CalendarCheck2, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { listDebts } from "../api/debts";
+import { listDebts, type DebtLifecycleStatus } from "../api/debts";
 
 export function DebtClaimsHomePage() {
   const { data: debts = [], isLoading, isError } = useQuery({
@@ -48,6 +48,9 @@ export function DebtClaimsHomePage() {
                   </span>
                 </div>
                 <div className="claim-row-meta">
+                  <span className={`status-pill ${lifecycleStatusClass(debt.status)}`}>
+                    {formatLifecycleStatus(debt.status)}
+                  </span>
                   <span className="status-pill neutral">{formatBlockchainStatus(debt.blockchainStatus)}</span>
                   <span className="notice-count">
                     <CalendarCheck2 aria-hidden="true" />
@@ -72,6 +75,28 @@ function formatCurrency(value: number) {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("es-ES").format(new Date(`${value}T00:00:00`));
+}
+
+function lifecycleStatusClass(status: DebtLifecycleStatus) {
+  const classes: Record<DebtLifecycleStatus, string> = {
+    ACTIVE: "success",
+    PAUSED: "warning",
+    CANCELLED: "danger",
+    CLOSED: "neutral",
+  };
+
+  return classes[status];
+}
+
+function formatLifecycleStatus(status: DebtLifecycleStatus) {
+  const labels: Record<DebtLifecycleStatus, string> = {
+    ACTIVE: "Activa",
+    PAUSED: "Pausada",
+    CANCELLED: "Cancelada",
+    CLOSED: "Cerrada",
+  };
+
+  return labels[status];
 }
 
 function formatBlockchainStatus(status: string) {

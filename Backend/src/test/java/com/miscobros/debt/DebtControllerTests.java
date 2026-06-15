@@ -2,9 +2,11 @@ package com.miscobros.debt;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -90,6 +92,58 @@ class DebtControllerTests {
             .andExpect(jsonPath("$.reason").value("Factura consultable 2026"))
             .andExpect(jsonPath("$.notificationSchedule").isArray())
             .andExpect(jsonPath("$.notificationSchedule[0].timelineStatus").exists());
+    }
+
+    @Test
+    void updatesDebtLifecycleStatus() throws Exception {
+        String createdDebtJson = mockMvc.perform(post("/api/v1/debts")
+                .header("Idempotency-Key", "test-lifecycle-debt-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validRequest("Factura con gestion de estado")))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        String debtId = createdDebtJson.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
+
+        mockMvc.perform(post("/api/v1/debts/{debtId}/pause", debtId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("PAUSED"));
+
+        mockMvc.perform(post("/api/v1/debts/{debtId}/resume", debtId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        mockMvc.perform(post("/api/v1/debts/{debtId}/cancel", debtId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        mockMvc.perform(post("/api/v1/debts/{debtId}/resume", debtId))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
+    void downloadsDebtClaimPdf() throws Exception {
+        String createdDebtJson = mockMvc.perform(post("/api/v1/debts")
+                .header("Idempotency-Key", "test-pdf-debt-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validRequest("Factura incluida en PDF")))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        String debtId = createdDebtJson.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
+
+        byte[] pdf = mockMvc.perform(get("/api/v1/debts/{debtId}/pdf", debtId))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+
+        Assertions.assertThat(new String(pdf, 0, 4)).isEqualTo("%PDF");
     }
 
     private static String validRequest(String reason) {

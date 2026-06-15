@@ -1,11 +1,34 @@
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, CalendarDays, CircleAlert, FileSearch, Landmark, UserRound, Building2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  Ban,
+  Building2,
+  CalendarDays,
+  CircleAlert,
+  Download,
+  FileSearch,
+  Landmark,
+  Pause,
+  Play,
+  SquareCheckBig,
+  UserRound,
+} from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import { getDebt } from "../api/debts";
+import {
+  cancelDebt,
+  closeDebt,
+  downloadDebtPdf,
+  getDebt,
+  pauseDebt,
+  resumeDebt,
+  type DebtDetail,
+  type DebtLifecycleStatus,
+} from "../api/debts";
 import { NotificationCalendar } from "./NotificationCalendar";
 
 export function DebtClaimDetailPage() {
   const { debtId } = useParams();
+  const queryClient = useQueryClient();
   const {
     data: debt,
     isLoading,
@@ -15,6 +38,50 @@ export function DebtClaimDetailPage() {
     queryFn: () => getDebt(debtId!),
     enabled: Boolean(debtId),
   });
+
+  const lifecycleMutation = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: LifecycleAction }) => runLifecycleAction(id, action),
+    onSuccess: (updatedDebt) => {
+      queryClient.setQueryData(["debt", updatedDebt.id], updatedDebt);
+      void queryClient.invalidateQueries({ queryKey: ["debts"] });
+    },
+  });
+
+  const pdfMutation = useMutation({
+    mutationFn: (id: string) => downloadDebtPdf(id),
+    onSuccess: (pdf) => {
+      if (!debtId) {
+        return;
+      }
+      const objectUrl = URL.createObjectURL(pdf);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `reclamacion-${debtId}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    },
+  });
+
+  function handleLifecycleAction(action: LifecycleAction) {
+    if (!debtId) {
+      return;
+    }
+
+    const confirmationMessage = lifecycleConfirmationMessage(action);
+    if (confirmationMessage && !window.confirm(confirmationMessage)) {
+      return;
+    }
+
+    lifecycleMutation.mutate({ id: debtId, action });
+  }
+
+  function handlePdfDownload() {
+    if (debtId) {
+      pdfMutation.mutate(debtId);
+    }
+  }
 
   return (
     <main className="page">
@@ -40,6 +107,9 @@ export function DebtClaimDetailPage() {
                 <p>
                   {debt.debtor.name} · {formatCurrency(debt.amount)}
                 </p>
+                <span className={`status-pill ${lifecycleStatusClass(debt.status)}`}>
+                  {formatLifecycleStatus(debt.status)}
+                </span>
               </div>
               <div className="detail-counters" aria-label="Resumen de avisos">
                 <span>
@@ -52,6 +122,79 @@ export function DebtClaimDetailPage() {
                 </span>
               </div>
             </header>
+
+            <section className="detail-actions" aria-label="Acciones de reclamación">
+              <div className="lifecycle-actions">
+                {debt.status === "ACTIVE" ? (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => handleLifecycleAction("pause")}
+                    disabled={lifecycleMutation.isPending}
+                  >
+                    <Pause aria-hidden="true" />
+                    Pausar reclamación
+                  </button>
+                ) : null}
+                {debt.status === "PAUSED" ? (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => handleLifecycleAction("resume")}
+                    disabled={lifecycleMutation.isPending}
+                  >
+                    <Play aria-hidden="true" />
+                    Reanudar reclamación
+                  </button>
+                ) : null}
+                {canFinalize(debt.status) ? (
+                  <>
+                    <button
+                      className="secondary-button danger-button"
+                      type="button"
+                      onClick={() => handleLifecycleAction("cancel")}
+                      disabled={lifecycleMutation.isPending}
+                    >
+                      <Ban aria-hidden="true" />
+                      Cancelar reclamación
+                    </button>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      onClick={() => handleLifecycleAction("close")}
+                      disabled={lifecycleMutation.isPending}
+                    >
+                      <SquareCheckBig aria-hidden="true" />
+                      Cerrar reclamación
+                    </button>
+                  </>
+                ) : null}
+              </div>
+
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={handlePdfDownload}
+                disabled={pdfMutation.isPending}
+              >
+                <Download aria-hidden="true" />
+                {pdfMutation.isPending ? "Generando PDF..." : "Descargar PDF"}
+              </button>
+            </section>
+
+            {lifecycleMutation.isError ? (
+              <div className="alert error-alert" role="alert">
+                <CircleAlert aria-hidden="true" />
+                <span>No se ha podido actualizar el estado de la reclamación.</span>
+              </div>
+            ) : null}
+
+            {pdfMutation.isError ? (
+              <div className="alert error-alert" role="alert">
+                <CircleAlert aria-hidden="true" />
+                <span>No se ha podido generar el PDF de la reclamación.</span>
+              </div>
+            ) : null}
 
             <div className="detail-grid">
               <DetailSection title="Datos del deudor" icon={<UserRound aria-hidden="true" />}>
@@ -69,6 +212,7 @@ export function DebtClaimDetailPage() {
               </DetailSection>
 
               <DetailSection title="Datos de la deuda" icon={<Landmark aria-hidden="true" />}>
+                <DetailItem label="Estado de la reclamación" value={formatLifecycleStatus(debt.status)} />
                 <DetailItem label="Cantidad" value={formatCurrency(debt.amount)} />
                 <DetailItem label="Fecha de origen" value={formatDate(debt.originDate)} />
                 <DetailItem label="Motivo" value={debt.reason} wide />
@@ -94,6 +238,56 @@ export function DebtClaimDetailPage() {
       </div>
     </main>
   );
+}
+
+type LifecycleAction = "pause" | "resume" | "cancel" | "close";
+
+function runLifecycleAction(id: string, action: LifecycleAction): Promise<DebtDetail> {
+  const actions: Record<LifecycleAction, (id: string) => Promise<DebtDetail>> = {
+    pause: pauseDebt,
+    resume: resumeDebt,
+    cancel: cancelDebt,
+    close: closeDebt,
+  };
+
+  return actions[action](id);
+}
+
+function lifecycleConfirmationMessage(action: LifecycleAction) {
+  const messages: Partial<Record<LifecycleAction, string>> = {
+    cancel:
+      "Vas a cancelar esta reclamación. Esta acción no se puede deshacer. ¿Quieres continuar?",
+    close:
+      "Vas a cerrar esta reclamación. Esta acción no se puede deshacer. ¿Quieres continuar?",
+  };
+
+  return messages[action];
+}
+
+function canFinalize(status: DebtLifecycleStatus) {
+  return status === "ACTIVE" || status === "PAUSED";
+}
+
+function lifecycleStatusClass(status: DebtLifecycleStatus) {
+  const classes: Record<DebtLifecycleStatus, string> = {
+    ACTIVE: "success",
+    PAUSED: "warning",
+    CANCELLED: "danger",
+    CLOSED: "neutral",
+  };
+
+  return classes[status];
+}
+
+function formatLifecycleStatus(status: DebtLifecycleStatus) {
+  const labels: Record<DebtLifecycleStatus, string> = {
+    ACTIVE: "Activa",
+    PAUSED: "Pausada",
+    CANCELLED: "Cancelada",
+    CLOSED: "Cerrada",
+  };
+
+  return labels[status];
 }
 
 function DetailSection({

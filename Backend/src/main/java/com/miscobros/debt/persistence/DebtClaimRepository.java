@@ -114,22 +114,32 @@ public class DebtClaimRepository {
     }
 
     public void insertBlockchainTransaction(UUID transactionId, UUID debtId) {
+        insertBlockchainTransaction(transactionId, debtId, "CREATE_DEBT");
+    }
+
+    public void insertBlockchainTransaction(UUID transactionId, UUID debtId, String action) {
         jdbcTemplate.update("""
             insert into blockchain_transactions (id, debt_id, action, status)
-            values (:id, :debtId, 'CREATE_DEBT', 'PENDING')
+            values (:id, :debtId, :action, 'PENDING')
             """, new MapSqlParameterSource()
             .addValue("id", transactionId)
-            .addValue("debtId", debtId));
+            .addValue("debtId", debtId)
+            .addValue("action", action));
     }
 
     public void insertAudit(UUID auditId, UUID debtId) {
+        insertAudit(auditId, debtId, "DEBT_CREATED", Map.of("source", "frontend"));
+    }
+
+    public void insertAudit(UUID auditId, UUID debtId, String action, Map<String, String> details) {
         jdbcTemplate.update("""
             insert into audit_log (id, aggregate_id, action, actor, details)
-            values (:id, :aggregateId, 'DEBT_CREATED', 'local-user', :details)
+            values (:id, :aggregateId, :action, 'local-user', :details)
             """, new MapSqlParameterSource()
             .addValue("id", auditId)
             .addValue("aggregateId", debtId)
-            .addValue("details", writeJson(Map.of("source", "frontend"))));
+            .addValue("action", action)
+            .addValue("details", writeJson(details)));
     }
 
     public void insertNotificationSchedule(UUID debtId, List<NotificationScheduleDate> schedule) {
@@ -248,6 +258,27 @@ public class DebtClaimRepository {
             .findFirst();
     }
 
+    public Optional<DebtLifecycleStatus> findLifecycleStatusById(UUID id) {
+        return jdbcTemplate.query("""
+            select status
+            from debts
+            where id = :id
+            """, new MapSqlParameterSource("id", id), (rs, rowNum) ->
+            DebtLifecycleStatus.valueOf(rs.getString("status")))
+            .stream()
+            .findFirst();
+    }
+
+    public void updateLifecycleStatus(UUID debtId, DebtLifecycleStatus status) {
+        jdbcTemplate.update("""
+            update debts
+            set status = :status, updated_at = now()
+            where id = :debtId
+            """, new MapSqlParameterSource()
+            .addValue("debtId", debtId)
+            .addValue("status", status.name()));
+    }
+
     public Optional<DebtClaimRecord> findResponseById(UUID id) {
         return jdbcTemplate.query("""
             select d.id, d.status, d.blockchain_status, d.onchain_debt_id, d.current_commitment,
@@ -265,6 +296,20 @@ public class DebtClaimRepository {
             select id, onchain_debt_id, current_commitment
             from debts
             where id = :id and blockchain_status = 'PENDING_ONCHAIN'
+            """, new MapSqlParameterSource("id", id), (rs, rowNum) ->
+            new PendingBlockchainDebt(
+                rs.getObject("id", UUID.class),
+                rs.getString("onchain_debt_id"),
+                rs.getString("current_commitment")))
+            .stream()
+            .findFirst();
+    }
+
+    public Optional<PendingBlockchainDebt> findBlockchainDebtById(UUID id) {
+        return jdbcTemplate.query("""
+            select id, onchain_debt_id, current_commitment
+            from debts
+            where id = :id
             """, new MapSqlParameterSource("id", id), (rs, rowNum) ->
             new PendingBlockchainDebt(
                 rs.getObject("id", UUID.class),
@@ -312,6 +357,41 @@ public class DebtClaimRepository {
             where debt_id = :debtId and action = 'CREATE_DEBT'
             """, new MapSqlParameterSource()
             .addValue("debtId", debtId)
+            .addValue("message", message));
+    }
+
+    public void markBlockchainActionSent(
+        UUID debtId,
+        String action,
+        long chainId,
+        String contractAddress,
+        String fromAddress,
+        String txHash
+    ) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+            .addValue("debtId", debtId)
+            .addValue("action", action)
+            .addValue("chainId", chainId)
+            .addValue("contractAddress", contractAddress)
+            .addValue("fromAddress", fromAddress)
+            .addValue("txHash", txHash);
+
+        jdbcTemplate.update("""
+            update blockchain_transactions
+            set status = 'SENT', chain_id = :chainId, contract_address = :contractAddress,
+                from_address = :fromAddress, tx_hash = :txHash, attempts = attempts + 1, updated_at = now()
+            where debt_id = :debtId and action = :action
+            """, params);
+    }
+
+    public void markBlockchainActionFailed(UUID debtId, String action, String message) {
+        jdbcTemplate.update("""
+            update blockchain_transactions
+            set status = 'FAILED_RETRYABLE', error_message = :message, attempts = attempts + 1, updated_at = now()
+            where debt_id = :debtId and action = :action
+            """, new MapSqlParameterSource()
+            .addValue("debtId", debtId)
+            .addValue("action", action)
             .addValue("message", message));
     }
 

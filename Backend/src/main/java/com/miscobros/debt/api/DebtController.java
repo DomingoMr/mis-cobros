@@ -1,9 +1,13 @@
 package com.miscobros.debt.api;
 
 import com.miscobros.blockchain.application.BlockchainSubmissionService;
+import com.miscobros.blockchain.application.BlockchainSubmissionService.BlockchainSubmissionException;
 import com.miscobros.debt.application.DebtCreationService;
 import com.miscobros.debt.application.DebtCreationService.IdempotencyConflictException;
 import com.miscobros.debt.application.DebtCreationService.MissingIdempotencyKeyException;
+import com.miscobros.debt.application.DebtLifecycleService;
+import com.miscobros.debt.application.DebtLifecycleService.InvalidDebtLifecycleTransitionException;
+import com.miscobros.debt.application.DebtPdfService;
 import com.miscobros.debt.application.DebtQueryService;
 import com.miscobros.debt.application.DebtQueryService.DebtNotFoundException;
 import com.miscobros.debt.application.DebtResponseMapper;
@@ -13,6 +17,8 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -29,17 +35,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class DebtController {
     private final DebtCreationService debtCreationService;
     private final DebtQueryService debtQueryService;
+    private final DebtLifecycleService debtLifecycleService;
+    private final DebtPdfService debtPdfService;
     private final BlockchainSubmissionService blockchainSubmissionService;
     private final DebtClaimRepository repository;
 
     DebtController(
         DebtCreationService debtCreationService,
         DebtQueryService debtQueryService,
+        DebtLifecycleService debtLifecycleService,
+        DebtPdfService debtPdfService,
         BlockchainSubmissionService blockchainSubmissionService,
         DebtClaimRepository repository
     ) {
         this.debtCreationService = debtCreationService;
         this.debtQueryService = debtQueryService;
+        this.debtLifecycleService = debtLifecycleService;
+        this.debtPdfService = debtPdfService;
         this.blockchainSubmissionService = blockchainSubmissionService;
         this.repository = repository;
     }
@@ -52,6 +64,35 @@ public class DebtController {
     @GetMapping("/{debtId}")
     public DebtDetailResponse getDebt(@PathVariable UUID debtId) {
         return debtQueryService.getDebt(debtId);
+    }
+
+    @GetMapping(value = "/{debtId}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> downloadDebtPdf(@PathVariable UUID debtId) {
+        byte[] pdf = debtPdfService.generateDebtClaimPdf(debtId);
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"reclamacion-" + debtId + ".pdf\"")
+            .contentType(MediaType.APPLICATION_PDF)
+            .body(pdf);
+    }
+
+    @PostMapping("/{debtId}/pause")
+    public DebtDetailResponse pauseDebt(@PathVariable UUID debtId) {
+        return debtLifecycleService.pause(debtId);
+    }
+
+    @PostMapping("/{debtId}/resume")
+    public DebtDetailResponse resumeDebt(@PathVariable UUID debtId) {
+        return debtLifecycleService.resume(debtId);
+    }
+
+    @PostMapping("/{debtId}/cancel")
+    public DebtDetailResponse cancelDebt(@PathVariable UUID debtId) {
+        return debtLifecycleService.cancel(debtId);
+    }
+
+    @PostMapping("/{debtId}/close")
+    public DebtDetailResponse closeDebt(@PathVariable UUID debtId) {
+        return debtLifecycleService.close(debtId);
     }
 
     @PostMapping
@@ -99,5 +140,27 @@ public class DebtController {
             "Debt claim was not found.");
         problem.setTitle("Debt claim not found");
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+    }
+
+    @ExceptionHandler(InvalidDebtLifecycleTransitionException.class)
+    ResponseEntity<ProblemDetail> handleInvalidDebtLifecycleTransition(InvalidDebtLifecycleTransitionException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.CONFLICT,
+            "Cannot transition debt claim from "
+                + exception.currentStatus()
+                + " to "
+                + exception.targetStatus()
+                + ".");
+        problem.setTitle("Invalid debt lifecycle transition");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(BlockchainSubmissionException.class)
+    ResponseEntity<ProblemDetail> handleBlockchainSubmissionException() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.BAD_GATEWAY,
+            "Could not submit lifecycle transaction to the debt registry smart contract.");
+        problem.setTitle("Blockchain transaction failed");
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(problem);
     }
 }

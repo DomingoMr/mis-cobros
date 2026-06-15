@@ -21,7 +21,7 @@ export type CreateDebtRequest = {
 
 export type CreateDebtResponse = {
   id: string;
-  status: string;
+  status: DebtLifecycleStatus;
   blockchainStatus: "PENDING_ONCHAIN" | "SENT" | "FAILED_RETRYABLE";
   onchainDebtId: string;
   commitment: string;
@@ -31,6 +31,8 @@ export type CreateDebtResponse = {
   createdAt: string;
   notificationSchedule: NotificationScheduleItem[];
 };
+
+export type DebtLifecycleStatus = "ACTIVE" | "PAUSED" | "CANCELLED" | "CLOSED";
 
 export type NotificationScheduleItem = {
   sequenceNumber: number;
@@ -45,7 +47,7 @@ export type DebtSummary = {
   debtorName: string;
   amount: number;
   originDate: string;
-  status: string;
+  status: DebtLifecycleStatus;
   blockchainStatus: "PENDING_ONCHAIN" | "SENT" | "FAILED_RETRYABLE";
   createdAt: string;
   completedNotifications: number;
@@ -102,4 +104,42 @@ export async function createDebt(request: CreateDebtRequest): Promise<CreateDebt
   });
 
   return readJson<CreateDebtResponse>(response, "No se ha podido registrar la reclamación.");
+}
+
+export async function pauseDebt(id: string): Promise<DebtDetail> {
+  return updateDebtLifecycle(id, "pause", "No se ha podido pausar la reclamación.");
+}
+
+export async function resumeDebt(id: string): Promise<DebtDetail> {
+  return updateDebtLifecycle(id, "resume", "No se ha podido reanudar la reclamación.");
+}
+
+export async function cancelDebt(id: string): Promise<DebtDetail> {
+  return updateDebtLifecycle(id, "cancel", "No se ha podido cancelar la reclamación.");
+}
+
+export async function closeDebt(id: string): Promise<DebtDetail> {
+  return updateDebtLifecycle(id, "close", "No se ha podido cerrar la reclamación.");
+}
+
+export async function downloadDebtPdf(id: string): Promise<Blob> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/debts/${id}/pdf`);
+  if (!response.ok) {
+    const problem = await response.json().catch(() => undefined);
+    throw new Error(problem?.detail ?? "No se ha podido generar el PDF.");
+  }
+
+  return response.blob();
+}
+
+async function updateDebtLifecycle(
+  id: string,
+  action: "pause" | "resume" | "cancel" | "close",
+  fallbackMessage: string,
+): Promise<DebtDetail> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/debts/${id}/${action}`, {
+    method: "POST",
+  });
+
+  return readJson<DebtDetail>(response, fallbackMessage);
 }

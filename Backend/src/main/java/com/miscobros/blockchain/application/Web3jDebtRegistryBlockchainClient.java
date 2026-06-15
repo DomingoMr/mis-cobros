@@ -25,6 +25,20 @@ class Web3jDebtRegistryBlockchainClient implements DebtRegistryBlockchainClient 
 
     @Override
     public Optional<String> createDebt(String onchainDebtId, String commitment) {
+        return sendDebtRegistryTransaction("createDebt", onchainDebtId, commitment);
+    }
+
+    @Override
+    public Optional<String> closeDebt(String onchainDebtId, String closingCommitment) {
+        return sendDebtRegistryTransaction("closeDebt", onchainDebtId, closingCommitment);
+    }
+
+    @Override
+    public Optional<String> cancelDebt(String onchainDebtId, String cancellationCommitment) {
+        return sendDebtRegistryTransaction("cancelDebt", onchainDebtId, cancellationCommitment);
+    }
+
+    private Optional<String> sendDebtRegistryTransaction(String functionName, String onchainDebtId, String commitment) {
         if (!isConfigured()) {
             return Optional.empty();
         }
@@ -32,7 +46,7 @@ class Web3jDebtRegistryBlockchainClient implements DebtRegistryBlockchainClient 
         Web3j web3j = Web3j.build(new HttpService(properties.rpcUrl()));
         try {
             Function function = new Function(
-                "createDebt",
+                functionName,
                 List.of(new Bytes32(hexToBytes(onchainDebtId)), new Bytes32(hexToBytes(commitment))),
                 List.of());
             String data = FunctionEncoder.encode(function);
@@ -50,7 +64,7 @@ class Web3jDebtRegistryBlockchainClient implements DebtRegistryBlockchainClient 
             }
             return Optional.of(transaction.getTransactionHash());
         } catch (Exception exception) {
-            throw new IllegalStateException("Could not submit createDebt transaction", exception);
+            throw new IllegalStateException("Could not submit " + functionName + " transaction", exception);
         } finally {
             web3j.shutdown();
         }
@@ -77,4 +91,3 @@ class Web3jDebtRegistryBlockchainClient implements DebtRegistryBlockchainClient 
         return result;
     }
 }
-
