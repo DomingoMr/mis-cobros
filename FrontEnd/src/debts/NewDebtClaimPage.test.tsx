@@ -34,6 +34,7 @@ describe("NewDebtClaimPage", () => {
           scheduledDate: "2026-06-18",
           channels: ["EMAIL", "SMS"],
           status: "PENDING",
+          timelineStatus: "PENDING",
         },
       ],
     });
@@ -52,9 +53,9 @@ describe("NewDebtClaimPage", () => {
       "Calle Ejemplo 12, 1A, 28001 Madrid",
     );
     await user.type(screen.getByRole("textbox", { name: "Correo electrónico del deudor *" }), "deudor@example.com");
-    await user.type(screen.getByRole("textbox", { name: "Teléfono de contacto del deudor *" }), "+34 600 000 000");
+    await user.type(screen.getByRole("textbox", { name: "Teléfono de contacto del deudor *" }), "600 000 000");
     await user.type(screen.getByRole("textbox", { name: "Correo electrónico del acreedor *" }), "acreedor@example.com");
-    await user.type(screen.getByRole("textbox", { name: "Teléfono de contacto del acreedor *" }), "+34 900 000 000");
+    await user.type(screen.getByRole("textbox", { name: "Teléfono de contacto del acreedor *" }), "900 000 000");
     await user.type(
       screen.getByRole("textbox", { name: "Número de cuenta bancaria (IBAN) *" }),
       "ES91 2100 0418 4502 0005 1332",
@@ -71,7 +72,7 @@ describe("NewDebtClaimPage", () => {
     expect(screen.getByRole("heading", { name: "Calendario de reclamaciones" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "junio de 2026" })).toBeInTheDocument();
     expect(
-      screen.getByLabelText("18 de junio de 2026: Correo electrónico + Mensaje móvil. Programado."),
+      screen.getByLabelText("18 de junio de 2026: Correo electrónico + Mensaje móvil. Pendiente."),
     ).toHaveTextContent("18");
     expect(screen.queryByRole("button", { name: "Registrar en blockchain" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Consultar la transacción creada" })).toHaveAttribute(

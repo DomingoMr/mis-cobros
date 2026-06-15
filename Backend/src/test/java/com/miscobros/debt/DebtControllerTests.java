@@ -1,6 +1,7 @@
 package com.miscobros.debt;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -59,6 +60,36 @@ class DebtControllerTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(validRequest("Prestamo vencido")))
             .andExpect(status().isConflict());
+    }
+
+    @Test
+    void listsAndGetsDebtClaimDetails() throws Exception {
+        String createdDebtJson = mockMvc.perform(post("/api/v1/debts")
+                .header("Idempotency-Key", "test-query-debt-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validRequest("Factura consultable 2026")))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        String debtId = createdDebtJson.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
+
+        mockMvc.perform(get("/api/v1/debts"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").exists())
+            .andExpect(jsonPath("$[0].debtorName").exists())
+            .andExpect(jsonPath("$[0].completedNotifications").exists())
+            .andExpect(jsonPath("$[0].pendingNotifications").exists());
+
+        mockMvc.perform(get("/api/v1/debts/{debtId}", debtId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(debtId))
+            .andExpect(jsonPath("$.debtor.name").value("Empresa Ejemplo S.L."))
+            .andExpect(jsonPath("$.creditor.iban").value("ES9121000418450200051332"))
+            .andExpect(jsonPath("$.reason").value("Factura consultable 2026"))
+            .andExpect(jsonPath("$.notificationSchedule").isArray())
+            .andExpect(jsonPath("$.notificationSchedule[0].timelineStatus").exists());
     }
 
     private static String validRequest(String reason) {

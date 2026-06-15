@@ -6,7 +6,7 @@ const validForm = {
   debtorTaxId: "B12345674",
   debtorPostalAddress: "Calle Ejemplo 12, 1A, 28001 Madrid",
   debtorEmail: "DEUDOR@EJEMPLO.COM",
-  debtorPhone: "+34 600 000 000",
+  debtorPhone: "600 000 000",
   creditorEmail: "ACREEDOR@MIEMPRESA.COM",
   creditorPhone: "900 000 000",
   creditorIban: "ES91 2100 0418 4502 0005 1332",
@@ -23,8 +23,8 @@ describe("debtFormSchema", () => {
     expect(parsed.debtorTaxId).toBe("B12345674");
     expect(parsed.debtorEmail).toBe("deudor@ejemplo.com");
     expect(parsed.creditorEmail).toBe("acreedor@miempresa.com");
-    expect(parsed.debtorPhone).toBe("+34600000000");
-    expect(parsed.creditorPhone).toBe("+34900000000");
+    expect(parsed.debtorPhone).toBe("600000000");
+    expect(parsed.creditorPhone).toBe("900000000");
     expect(parsed.creditorIban).toBe("ES9121000418450200051332");
     expect(parsed.amount).toBe(2500);
   });
@@ -44,7 +44,7 @@ describe("debtFormSchema", () => {
     ["debtorEmail", "correo-invalido"],
     ["creditorEmail", "acreedor@sin-tld"],
     ["debtorPhone", "123456"],
-    ["creditorPhone", "+34 500 000 000"],
+    ["creditorPhone", "+34 900 000 000"],
     ["creditorIban", "ES00 2100 0418 4502 0005 1332"],
     ["amount", "2500.999"],
     ["originDate", "2999-01-01"],

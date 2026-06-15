@@ -7,6 +7,7 @@ public record NotificationScheduleItemResponse(
     int sequenceNumber,
     LocalDate scheduledDate,
     List<String> channels,
-    String status
+    String status,
+    String timelineStatus
 ) {
 }

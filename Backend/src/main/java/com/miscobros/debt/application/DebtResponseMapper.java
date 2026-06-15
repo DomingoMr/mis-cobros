@@ -1,8 +1,12 @@
 package com.miscobros.debt.application;
 
 import com.miscobros.debt.api.CreateDebtResponse;
+import com.miscobros.debt.api.DebtDetailResponse;
+import com.miscobros.debt.api.DebtSummaryResponse;
 import com.miscobros.debt.api.NotificationScheduleItemResponse;
+import com.miscobros.debt.persistence.DebtClaimDetailRecord;
 import com.miscobros.debt.persistence.DebtClaimRecord;
+import com.miscobros.debt.persistence.DebtClaimSummaryRecord;
 import com.miscobros.debt.persistence.NotificationScheduleRecord;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -35,6 +39,52 @@ public final class DebtResponseMapper {
             toScheduleResponse(notificationSchedule));
     }
 
+    public static DebtSummaryResponse toSummaryResponse(
+        DebtClaimSummaryRecord record,
+        List<NotificationScheduleRecord> notificationSchedule
+    ) {
+        return new DebtSummaryResponse(
+            record.id(),
+            record.debtorName(),
+            record.amount(),
+            record.originDate(),
+            record.status(),
+            record.blockchainStatus(),
+            record.createdAt(),
+            completedNotifications(notificationSchedule),
+            pendingNotifications(notificationSchedule));
+    }
+
+    public static DebtDetailResponse toDetailResponse(
+        DebtClaimDetailRecord record,
+        List<NotificationScheduleRecord> notificationSchedule
+    ) {
+        return new DebtDetailResponse(
+            record.id(),
+            record.status(),
+            record.blockchainStatus(),
+            record.onchainDebtId(),
+            record.commitment(),
+            record.transactionHash(),
+            record.amount(),
+            record.originDate(),
+            record.reason(),
+            record.createdAt(),
+            new DebtDetailResponse.DebtorResponse(
+                record.debtorName(),
+                record.debtorTaxId(),
+                record.debtorPostalAddress(),
+                record.debtorEmail(),
+                record.debtorPhone()),
+            new DebtDetailResponse.CreditorResponse(
+                record.creditorEmail(),
+                record.creditorPhone(),
+                record.creditorIban()),
+            completedNotifications(notificationSchedule),
+            pendingNotifications(notificationSchedule),
+            toScheduleResponse(notificationSchedule));
+    }
+
     private static List<NotificationScheduleItemResponse> toScheduleResponse(
         List<NotificationScheduleRecord> notificationSchedule
     ) {
@@ -50,7 +100,8 @@ public final class DebtResponseMapper {
                 entry.getKey().sequenceNumber(),
                 entry.getKey().scheduledDate(),
                 entry.getValue().stream().map(NotificationScheduleRecord::channel).sorted().toList(),
-                statusFor(entry.getValue())))
+                statusFor(entry.getValue()),
+                timelineStatusFor(entry.getKey().scheduledDate())))
             .toList();
     }
 
@@ -58,6 +109,36 @@ public final class DebtResponseMapper {
         String firstStatus = records.getFirst().status();
         boolean allSameStatus = records.stream().allMatch(record -> record.status().equals(firstStatus));
         return allSameStatus ? firstStatus : "PARTIAL";
+    }
+
+    private static String timelineStatusFor(LocalDate scheduledDate) {
+        return scheduledDate.isAfter(LocalDate.now()) ? "PENDING" : "COMPLETED";
+    }
+
+    private static int completedNotifications(List<NotificationScheduleRecord> notificationSchedule) {
+        return uniqueSequenceNumbers(notificationSchedule).stream()
+            .filter(scheduledDate -> !scheduledDate.isAfter(LocalDate.now()))
+            .toList()
+            .size();
+    }
+
+    private static int pendingNotifications(List<NotificationScheduleRecord> notificationSchedule) {
+        return uniqueSequenceNumbers(notificationSchedule).stream()
+            .filter(scheduledDate -> scheduledDate.isAfter(LocalDate.now()))
+            .toList()
+            .size();
+    }
+
+    private static List<LocalDate> uniqueSequenceNumbers(List<NotificationScheduleRecord> notificationSchedule) {
+        return notificationSchedule.stream()
+            .collect(LinkedHashMap<Integer, LocalDate>::new,
+                (datesBySequence, record) -> datesBySequence.putIfAbsent(
+                    record.sequenceNumber(),
+                    record.scheduledDate()),
+                Map::putAll)
+            .values()
+            .stream()
+            .toList();
     }
 
     private record ScheduleKey(int sequenceNumber, LocalDate scheduledDate) {

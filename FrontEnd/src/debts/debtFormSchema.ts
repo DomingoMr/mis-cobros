@@ -63,13 +63,11 @@ function spanishPhoneSchema(message: string) {
     .string()
     .trim()
     .transform(normalizeSpanishPhone)
-    .pipe(z.string().regex(/^\+34[6789]\d{8}$/, message));
+    .pipe(z.string().regex(/^[6789]\d{8}$/, message));
 }
 
 function normalizeSpanishPhone(value: string) {
-  const withoutSeparators = value.replace(/[\s().-]/g, "");
-  const withInternationalPrefix = withoutSeparators.replace(/^0034/, "+34");
-  return withInternationalPrefix.startsWith("+34") ? withInternationalPrefix : `+34${withInternationalPrefix}`;
+  return value.replace(/[\s().-]/g, "");
 }
 
 function isValidSpanishTaxId(value: string) {

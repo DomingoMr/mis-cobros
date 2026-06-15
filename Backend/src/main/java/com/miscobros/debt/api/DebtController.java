@@ -4,35 +4,54 @@ import com.miscobros.blockchain.application.BlockchainSubmissionService;
 import com.miscobros.debt.application.DebtCreationService;
 import com.miscobros.debt.application.DebtCreationService.IdempotencyConflictException;
 import com.miscobros.debt.application.DebtCreationService.MissingIdempotencyKeyException;
+import com.miscobros.debt.application.DebtQueryService;
+import com.miscobros.debt.application.DebtQueryService.DebtNotFoundException;
 import com.miscobros.debt.application.DebtResponseMapper;
 import com.miscobros.debt.persistence.DebtClaimRepository;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.RequestBody;
 
 @RestController
 @RequestMapping("/api/v1/debts")
 public class DebtController {
     private final DebtCreationService debtCreationService;
+    private final DebtQueryService debtQueryService;
     private final BlockchainSubmissionService blockchainSubmissionService;
     private final DebtClaimRepository repository;
 
     DebtController(
         DebtCreationService debtCreationService,
+        DebtQueryService debtQueryService,
         BlockchainSubmissionService blockchainSubmissionService,
         DebtClaimRepository repository
     ) {
         this.debtCreationService = debtCreationService;
+        this.debtQueryService = debtQueryService;
         this.blockchainSubmissionService = blockchainSubmissionService;
         this.repository = repository;
+    }
+
+    @GetMapping
+    public List<DebtSummaryResponse> listDebts() {
+        return debtQueryService.listDebts();
+    }
+
+    @GetMapping("/{debtId}")
+    public DebtDetailResponse getDebt(@PathVariable UUID debtId) {
+        return debtQueryService.getDebt(debtId);
     }
 
     @PostMapping
@@ -71,5 +90,14 @@ public class DebtController {
             "The Idempotency-Key has already been used with a different request.");
         problem.setTitle("Idempotency conflict");
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(DebtNotFoundException.class)
+    ResponseEntity<ProblemDetail> handleDebtNotFound() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.NOT_FOUND,
+            "Debt claim was not found.");
+        problem.setTitle("Debt claim not found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
     }
 }

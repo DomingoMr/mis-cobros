@@ -20,7 +20,6 @@ describe("App", () => {
 
     render(<App />);
 
-    expect(screen.getByRole("heading", { name: /detalle de reclamación/i })).toBeInTheDocument();
-    expect(screen.getByText("claim-123")).toBeInTheDocument();
+    expect(screen.getByText(/cargando reclamación/i)).toBeInTheDocument();
   });
 });

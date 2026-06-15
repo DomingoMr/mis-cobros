@@ -199,6 +199,55 @@ public class DebtClaimRepository {
                 rs.getString("status")));
     }
 
+    public List<DebtClaimSummaryRecord> findAllSummaries() {
+        return jdbcTemplate.query("""
+            select id, debtor_name, amount, origin_date, status, blockchain_status, created_at
+            from debts
+            order by created_at desc
+            """, (rs, rowNum) ->
+            new DebtClaimSummaryRecord(
+                rs.getObject("id", UUID.class),
+                rs.getString("debtor_name"),
+                rs.getBigDecimal("amount"),
+                rs.getObject("origin_date", java.time.LocalDate.class),
+                rs.getString("status"),
+                rs.getString("blockchain_status"),
+                rs.getTimestamp("created_at").toInstant()));
+    }
+
+    public Optional<DebtClaimDetailRecord> findDetailById(UUID id) {
+        return jdbcTemplate.query("""
+            select d.id, d.status, d.blockchain_status, d.onchain_debt_id, d.current_commitment,
+                   bt.tx_hash, d.amount, d.origin_date, d.reason, d.created_at,
+                   d.debtor_name, d.debtor_tax_id, d.debtor_postal_address, d.debtor_email, d.debtor_phone,
+                   d.creditor_email, d.creditor_phone, d.creditor_iban
+            from debts d
+            left join blockchain_transactions bt on bt.debt_id = d.id and bt.action = 'CREATE_DEBT'
+            where d.id = :id
+            """, new MapSqlParameterSource("id", id), (rs, rowNum) ->
+            new DebtClaimDetailRecord(
+                rs.getObject("id", UUID.class),
+                rs.getString("status"),
+                rs.getString("blockchain_status"),
+                rs.getString("onchain_debt_id"),
+                rs.getString("current_commitment"),
+                rs.getString("tx_hash"),
+                rs.getBigDecimal("amount"),
+                rs.getObject("origin_date", java.time.LocalDate.class),
+                rs.getString("reason"),
+                rs.getTimestamp("created_at").toInstant(),
+                rs.getString("debtor_name"),
+                rs.getString("debtor_tax_id"),
+                rs.getString("debtor_postal_address"),
+                rs.getString("debtor_email"),
+                rs.getString("debtor_phone"),
+                rs.getString("creditor_email"),
+                rs.getString("creditor_phone"),
+                rs.getString("creditor_iban")))
+            .stream()
+            .findFirst();
+    }
+
     public Optional<DebtClaimRecord> findResponseById(UUID id) {
         return jdbcTemplate.query("""
             select d.id, d.status, d.blockchain_status, d.onchain_debt_id, d.current_commitment,
