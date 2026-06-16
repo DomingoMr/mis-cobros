@@ -139,6 +139,14 @@ export async function closeDebt(id: string): Promise<DebtDetail> {
   return updateDebtLifecycle(id, "close", "No se ha podido cerrar la reclamación.");
 }
 
+export async function simulateNotification(id: string): Promise<DebtDetail> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/debts/${id}/notifications/simulate`, {
+    method: "POST",
+  });
+
+  return readJson<DebtDetail>(response, "No se ha podido generar el aviso simulado.");
+}
+
 export async function downloadDebtPdf(id: string): Promise<Blob> {
   const response = await fetch(`${apiBaseUrl}/api/v1/debts/${id}/pdf`);
   if (!response.ok) {

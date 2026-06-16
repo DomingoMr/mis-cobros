@@ -4,7 +4,15 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cancelDebt, closeDebt, downloadDebtPdf, getDebt, pauseDebt, resumeDebt } from "../api/debts";
+import {
+  cancelDebt,
+  closeDebt,
+  downloadDebtPdf,
+  getDebt,
+  pauseDebt,
+  resumeDebt,
+  simulateNotification,
+} from "../api/debts";
 import { DebtClaimDetailPage } from "./DebtClaimDetailPage";
 
 vi.mock("../api/debts", () => ({
@@ -14,6 +22,7 @@ vi.mock("../api/debts", () => ({
   getDebt: vi.fn(),
   pauseDebt: vi.fn(),
   resumeDebt: vi.fn(),
+  simulateNotification: vi.fn(),
 }));
 
 const cancelDebtMock = vi.mocked(cancelDebt);
@@ -22,6 +31,7 @@ const downloadDebtPdfMock = vi.mocked(downloadDebtPdf);
 const getDebtMock = vi.mocked(getDebt);
 const pauseDebtMock = vi.mocked(pauseDebt);
 const resumeDebtMock = vi.mocked(resumeDebt);
+const simulateNotificationMock = vi.mocked(simulateNotification);
 
 describe("DebtClaimDetailPage", () => {
   beforeEach(() => {
@@ -31,6 +41,7 @@ describe("DebtClaimDetailPage", () => {
     getDebtMock.mockReset();
     pauseDebtMock.mockReset();
     resumeDebtMock.mockReset();
+    simulateNotificationMock.mockReset();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:pdf");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
@@ -55,11 +66,24 @@ describe("DebtClaimDetailPage", () => {
       screen.getByLabelText("18 de junio de 2026: Correo electrónico + Mensaje móvil. Aviso realizado."),
     ).toHaveTextContent("18");
     expect(screen.getByRole("button", { name: /Pausar reclamación/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Generar aviso ahora/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Descargar PDF/i })).toBeInTheDocument();
     expect(screen.getByText("Creación de reclamación")).toBeInTheDocument();
     expect(screen.getByText("Registro de notificación")).toBeInTheDocument();
     expect(screen.getByText("0xcreate")).toBeInTheDocument();
     expect(screen.getByText("0xnotify")).toBeInTheDocument();
+  });
+
+  it("does not show manual notification button before on-chain creation is confirmed", async () => {
+    getDebtMock.mockResolvedValue({
+      ...activeDebt(),
+      blockchainStatus: "PENDING_ONCHAIN",
+    });
+
+    renderWithProviders(<DebtClaimDetailPage />);
+
+    expect(await screen.findByRole("heading", { name: "Detalle de reclamación" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Generar aviso ahora/i })).not.toBeInTheDocument();
   });
 
   it("pauses active debt claims", async () => {
@@ -87,6 +111,50 @@ describe("DebtClaimDetailPage", () => {
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("no se puede deshacer"));
     expect(cancelDebtMock).toHaveBeenCalledWith("claim-1");
     expect(await screen.findByRole("status")).toHaveTextContent("Transacción enviada a blockchain");
+  });
+
+  it("simulates the next debtor notification", async () => {
+    const user = userEvent.setup();
+    getDebtMock.mockResolvedValue(activeDebt());
+    simulateNotificationMock.mockResolvedValue({
+      ...activeDebt(),
+      completedNotifications: 1,
+      pendingNotifications: 4,
+      notificationSchedule: [
+        {
+          sequenceNumber: 1,
+          scheduledDate: "2026-06-18",
+          channels: ["EMAIL", "SMS"],
+          status: "SENT",
+          timelineStatus: "COMPLETED",
+        },
+      ],
+      blockchainTransactions: [
+        ...activeDebt().blockchainTransactions,
+        {
+          id: "tx-notification-2",
+          action: "REGISTER_NOTIFICATION",
+          status: "SENT",
+          chainId: 31337,
+          contractAddress: "0x0000000000000000000000000000000000000001",
+          fromAddress: "0x0000000000000000000000000000000000000002",
+          transactionHash: "0xmanual-notification",
+          errorMessage: null,
+          attempts: 1,
+          notificationScheduleId: "schedule-2",
+          notificationSequenceNumber: 2,
+          createdAt: "2026-06-20T09:00:00.000000Z",
+          updatedAt: "2026-06-20T09:01:00.000000Z",
+        },
+      ],
+    });
+
+    renderWithProviders(<DebtClaimDetailPage />);
+
+    await user.click(await screen.findByRole("button", { name: /Generar aviso ahora/i }));
+
+    expect(simulateNotificationMock).toHaveBeenCalledWith("claim-1");
+    expect(await screen.findByText("0xmanual-notification")).toBeInTheDocument();
   });
 
   it("shows final cancellation transaction hash instead of lifecycle buttons", async () => {
@@ -129,7 +197,7 @@ function activeDebt() {
   return {
     id: "claim-1",
     status: "ACTIVE" as const,
-    blockchainStatus: "PENDING_ONCHAIN" as const,
+    blockchainStatus: "SENT" as const,
     onchainDebtId: "0xabc",
     commitment: "0xdef",
     transactionHash: null,

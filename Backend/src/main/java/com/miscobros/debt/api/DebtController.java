@@ -11,6 +11,8 @@ import com.miscobros.debt.application.DebtPdfService;
 import com.miscobros.debt.application.DebtQueryService;
 import com.miscobros.debt.application.DebtQueryService.DebtNotFoundException;
 import com.miscobros.debt.application.DebtResponseMapper;
+import com.miscobros.debt.application.NotificationSimulationService;
+import com.miscobros.debt.application.NotificationSimulationService.NotificationBlockchainPreconditionException;
 import com.miscobros.debt.persistence.DebtClaimRepository;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -37,6 +39,7 @@ public class DebtController {
     private final DebtQueryService debtQueryService;
     private final DebtLifecycleService debtLifecycleService;
     private final DebtPdfService debtPdfService;
+    private final NotificationSimulationService notificationSimulationService;
     private final BlockchainSubmissionService blockchainSubmissionService;
     private final DebtClaimRepository repository;
 
@@ -45,6 +48,7 @@ public class DebtController {
         DebtQueryService debtQueryService,
         DebtLifecycleService debtLifecycleService,
         DebtPdfService debtPdfService,
+        NotificationSimulationService notificationSimulationService,
         BlockchainSubmissionService blockchainSubmissionService,
         DebtClaimRepository repository
     ) {
@@ -52,6 +56,7 @@ public class DebtController {
         this.debtQueryService = debtQueryService;
         this.debtLifecycleService = debtLifecycleService;
         this.debtPdfService = debtPdfService;
+        this.notificationSimulationService = notificationSimulationService;
         this.blockchainSubmissionService = blockchainSubmissionService;
         this.repository = repository;
     }
@@ -93,6 +98,11 @@ public class DebtController {
     @PostMapping("/{debtId}/close")
     public DebtDetailResponse closeDebt(@PathVariable UUID debtId) {
         return debtLifecycleService.close(debtId);
+    }
+
+    @PostMapping("/{debtId}/notifications/simulate")
+    public DebtDetailResponse simulateNextNotification(@PathVariable UUID debtId) {
+        return notificationSimulationService.simulateNextNotification(debtId);
     }
 
     @PostMapping
@@ -162,5 +172,14 @@ public class DebtController {
             "Could not submit lifecycle transaction to the debt registry smart contract.");
         problem.setTitle("Blockchain transaction failed");
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(problem);
+    }
+
+    @ExceptionHandler(NotificationBlockchainPreconditionException.class)
+    ResponseEntity<ProblemDetail> handleNotificationBlockchainPreconditionException() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.CONFLICT,
+            "Cannot register debtor notifications until the debt claim creation transaction is confirmed on-chain.");
+        problem.setTitle("Debt claim is not registered on-chain");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 }

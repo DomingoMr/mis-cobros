@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Ban,
+  BellRing,
   Building2,
   CalendarDays,
   CircleAlert,
@@ -22,6 +23,7 @@ import {
   getDebt,
   pauseDebt,
   resumeDebt,
+  simulateNotification,
   type BlockchainTransaction,
   type DebtDetail,
   type DebtLifecycleStatus,
@@ -66,6 +68,14 @@ export function DebtClaimDetailPage() {
     },
   });
 
+  const notificationMutation = useMutation({
+    mutationFn: (id: string) => simulateNotification(id),
+    onSuccess: (updatedDebt) => {
+      queryClient.setQueryData(["debt", updatedDebt.id], updatedDebt);
+      void queryClient.invalidateQueries({ queryKey: ["debts"] });
+    },
+  });
+
   function handleLifecycleAction(action: LifecycleAction) {
     if (!debtId) {
       return;
@@ -82,6 +92,12 @@ export function DebtClaimDetailPage() {
   function handlePdfDownload() {
     if (debtId) {
       pdfMutation.mutate(debtId);
+    }
+  }
+
+  function handleSimulatedNotification() {
+    if (debtId) {
+      notificationMutation.mutate(debtId);
     }
   }
 
@@ -179,6 +195,21 @@ export function DebtClaimDetailPage() {
                         </button>
                       </>
                     ) : null}
+                    {canSimulateNotification(debt) ? (
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={handleSimulatedNotification}
+                        disabled={notificationMutation.isPending || lifecycleMutation.isPending}
+                      >
+                        {notificationMutation.isPending ? (
+                          <LoaderCircle className="spin" aria-hidden="true" />
+                        ) : (
+                          <BellRing aria-hidden="true" />
+                        )}
+                        {notificationMutation.isPending ? "Registrando aviso..." : "Generar aviso ahora"}
+                      </button>
+                    ) : null}
                     {isFinalized(debt.status) ? <FinalizedLifecycleNotice debt={debt} /> : null}
                   </>
                 )}
@@ -213,6 +244,13 @@ export function DebtClaimDetailPage() {
               <div className="alert error-alert" role="alert">
                 <CircleAlert aria-hidden="true" />
                 <span>No se ha podido generar el PDF de la reclamación.</span>
+              </div>
+            ) : null}
+
+            {notificationMutation.isError ? (
+              <div className="alert error-alert" role="alert">
+                <CircleAlert aria-hidden="true" />
+                <span>No se ha podido generar el aviso simulado.</span>
               </div>
             ) : null}
 
@@ -290,6 +328,10 @@ function canFinalize(status: DebtLifecycleStatus) {
 
 function isFinalized(status: DebtLifecycleStatus) {
   return status === "CANCELLED" || status === "CLOSED";
+}
+
+function canSimulateNotification(debt: DebtDetail) {
+  return debt.status === "ACTIVE" && debt.blockchainStatus === "SENT" && debt.pendingNotifications > 0;
 }
 
 function lifecycleStatusClass(status: DebtLifecycleStatus) {

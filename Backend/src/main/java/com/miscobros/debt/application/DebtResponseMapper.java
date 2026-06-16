@@ -126,7 +126,7 @@ public final class DebtResponseMapper {
                 entry.getKey().scheduledDate(),
                 entry.getValue().stream().map(NotificationScheduleRecord::channel).sorted().toList(),
                 statusFor(entry.getValue()),
-                timelineStatusFor(entry.getKey().scheduledDate())))
+                timelineStatusFor(entry.getValue())))
             .toList();
     }
 
@@ -136,34 +136,33 @@ public final class DebtResponseMapper {
         return allSameStatus ? firstStatus : "PARTIAL";
     }
 
-    private static String timelineStatusFor(LocalDate scheduledDate) {
-        return scheduledDate.isAfter(LocalDate.now()) ? "PENDING" : "COMPLETED";
+    private static String timelineStatusFor(List<NotificationScheduleRecord> records) {
+        return records.stream().allMatch(record -> record.status().equals("SENT")) ? "COMPLETED" : "PENDING";
     }
 
     private static int completedNotifications(List<NotificationScheduleRecord> notificationSchedule) {
-        return uniqueSequenceNumbers(notificationSchedule).stream()
-            .filter(scheduledDate -> !scheduledDate.isAfter(LocalDate.now()))
+        return recordsBySequence(notificationSchedule).values().stream()
+            .filter(records -> records.stream().allMatch(record -> record.status().equals("SENT")))
             .toList()
             .size();
     }
 
     private static int pendingNotifications(List<NotificationScheduleRecord> notificationSchedule) {
-        return uniqueSequenceNumbers(notificationSchedule).stream()
-            .filter(scheduledDate -> scheduledDate.isAfter(LocalDate.now()))
+        return recordsBySequence(notificationSchedule).values().stream()
+            .filter(records -> records.stream().anyMatch(record -> !record.status().equals("SENT")))
             .toList()
             .size();
     }
 
-    private static List<LocalDate> uniqueSequenceNumbers(List<NotificationScheduleRecord> notificationSchedule) {
+    private static Map<Integer, List<NotificationScheduleRecord>> recordsBySequence(
+        List<NotificationScheduleRecord> notificationSchedule
+    ) {
         return notificationSchedule.stream()
-            .collect(LinkedHashMap<Integer, LocalDate>::new,
-                (datesBySequence, record) -> datesBySequence.putIfAbsent(
-                    record.sequenceNumber(),
-                    record.scheduledDate()),
-                Map::putAll)
-            .values()
-            .stream()
-            .toList();
+            .collect(LinkedHashMap<Integer, List<NotificationScheduleRecord>>::new,
+                (recordsBySequence, record) -> recordsBySequence
+                    .computeIfAbsent(record.sequenceNumber(), ignored -> new ArrayList<>())
+                    .add(record),
+                Map::putAll);
     }
 
     private record ScheduleKey(int sequenceNumber, LocalDate scheduledDate) {

@@ -7,3 +7,6 @@ miscobros:
   blockchain:
     chain-id: ${BLOCKCHAIN_CHAIN_ID:${POLYGON_CHAIN_ID:31337}}
     rpc-url: ${BLOCKCHAIN_RPC_URL:${POLYGON_RPC_URL:http://127.0.0.1:8545}}
+  notifications:
+    simulation:
+      enabled: ${NOTIFICATION_SIMULATION_ENABLED:true}

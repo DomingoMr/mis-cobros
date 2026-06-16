@@ -8,6 +8,7 @@ import com.miscobros.debt.domain.BlockchainStatus;
 import com.miscobros.debt.domain.DebtLifecycleStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -222,6 +223,66 @@ public class DebtClaimRepository {
                 rs.getObject("scheduled_date", java.time.LocalDate.class),
                 rs.getString("channel"),
                 rs.getString("status")));
+    }
+
+    public List<NotificationDispatchRecord> findDueNotificationDispatches(LocalDate today, int limit) {
+        return jdbcTemplate.query("""
+            select ns.id, ns.debt_id, ns.sequence_number, ns.scheduled_date, ns.channel,
+                   d.debtor_email, d.debtor_phone
+            from debt_notification_schedule ns
+            join debts d on d.id = ns.debt_id
+            where ns.status in ('PENDING', 'FAILED_RETRYABLE')
+              and ns.scheduled_date <= :today
+              and d.status = 'ACTIVE'
+              and d.blockchain_status = 'SENT'
+            order by ns.scheduled_date asc, ns.debt_id asc, ns.sequence_number asc, ns.channel asc
+            limit :limit
+            """, new MapSqlParameterSource()
+            .addValue("today", today)
+            .addValue("limit", limit), (rs, rowNum) -> toNotificationDispatchRecord(rs));
+    }
+
+    public List<NotificationDispatchRecord> findNextNotificationDispatchesByDebtId(UUID debtId) {
+        return jdbcTemplate.query("""
+            select ns.id, ns.debt_id, ns.sequence_number, ns.scheduled_date, ns.channel,
+                   d.debtor_email, d.debtor_phone
+            from debt_notification_schedule ns
+            join debts d on d.id = ns.debt_id
+            where ns.status in ('PENDING', 'FAILED_RETRYABLE')
+              and ns.debt_id = :debtId
+              and d.status = 'ACTIVE'
+              and d.blockchain_status = 'SENT'
+              and ns.sequence_number = (
+                  select min(sequence_number)
+                  from debt_notification_schedule
+                  where debt_id = :debtId and status in ('PENDING', 'FAILED_RETRYABLE')
+              )
+            order by ns.channel asc
+            """, new MapSqlParameterSource("debtId", debtId), (rs, rowNum) -> toNotificationDispatchRecord(rs));
+    }
+
+    public void markNotificationSchedulesSent(List<UUID> scheduleIds) {
+        if (scheduleIds.isEmpty()) {
+            return;
+        }
+
+        jdbcTemplate.update("""
+            update debt_notification_schedule
+            set status = 'SENT', updated_at = now()
+            where id in (:scheduleIds)
+            """, new MapSqlParameterSource("scheduleIds", scheduleIds));
+    }
+
+    public void markNotificationSchedulesFailed(List<UUID> scheduleIds) {
+        if (scheduleIds.isEmpty()) {
+            return;
+        }
+
+        jdbcTemplate.update("""
+            update debt_notification_schedule
+            set status = 'FAILED_RETRYABLE', updated_at = now()
+            where id in (:scheduleIds)
+            """, new MapSqlParameterSource("scheduleIds", scheduleIds));
     }
 
     public List<BlockchainTransactionRecord> findBlockchainTransactionsByDebtId(UUID debtId) {
@@ -476,6 +537,17 @@ public class DebtClaimRepository {
             rs.getBigDecimal("amount"),
             rs.getObject("origin_date", java.time.LocalDate.class),
             rs.getTimestamp("created_at").toInstant());
+    }
+
+    private NotificationDispatchRecord toNotificationDispatchRecord(ResultSet rs) throws SQLException {
+        return new NotificationDispatchRecord(
+            rs.getObject("id", UUID.class),
+            rs.getObject("debt_id", UUID.class),
+            rs.getInt("sequence_number"),
+            rs.getObject("scheduled_date", java.time.LocalDate.class),
+            rs.getString("channel"),
+            rs.getString("debtor_email"),
+            rs.getString("debtor_phone"));
     }
 
     private String writeJson(Object value) {

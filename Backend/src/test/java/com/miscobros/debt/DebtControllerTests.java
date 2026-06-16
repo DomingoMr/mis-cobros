@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -21,6 +23,9 @@ import org.springframework.test.web.servlet.MockMvc;
 class DebtControllerTests {
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private NamedParameterJdbcTemplate jdbcTemplate;
 
     @Test
     void createsDebtClaim() throws Exception {
@@ -127,6 +132,44 @@ class DebtControllerTests {
     }
 
     @Test
+    void simulatesNextDebtorNotification() throws Exception {
+        String createdDebtJson = mockMvc.perform(post("/api/v1/debts")
+                .header("Idempotency-Key", "test-simulate-notification-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validRequest("Factura con aviso simulado")))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        String debtId = createdDebtJson.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
+        markDebtCreationSent(debtId);
+
+        mockMvc.perform(post("/api/v1/debts/{debtId}/notifications/simulate", debtId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.completedNotifications").value(1))
+            .andExpect(jsonPath("$.notificationSchedule[0].status").value("SENT"))
+            .andExpect(jsonPath("$.notificationSchedule[0].timelineStatus").value("COMPLETED"));
+    }
+
+    @Test
+    void rejectsNotificationSimulationBeforeDebtIsRegisteredOnChain() throws Exception {
+        String createdDebtJson = mockMvc.perform(post("/api/v1/debts")
+                .header("Idempotency-Key", "test-simulate-notification-pending-chain")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validRequest("Factura con aviso bloqueado")))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        String debtId = createdDebtJson.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
+
+        mockMvc.perform(post("/api/v1/debts/{debtId}/notifications/simulate", debtId))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
     void downloadsDebtClaimPdf() throws Exception {
         String createdDebtJson = mockMvc.perform(post("/api/v1/debts")
                 .header("Idempotency-Key", "test-pdf-debt-1")
@@ -172,5 +215,22 @@ class DebtControllerTests {
               "disclaimerAccepted": true
             }
             """.formatted(reason);
+    }
+
+    private void markDebtCreationSent(String debtId) {
+        var params = new MapSqlParameterSource()
+            .addValue("debtId", java.util.UUID.fromString(debtId));
+        jdbcTemplate.update("""
+            update debts set blockchain_status = 'SENT' where id = :debtId
+            """, params);
+        jdbcTemplate.update("""
+            update blockchain_transactions
+            set status = 'SENT',
+                chain_id = 31337,
+                contract_address = '0x0000000000000000000000000000000000000001',
+                from_address = '0x0000000000000000000000000000000000000002',
+                tx_hash = '0xcreate'
+            where debt_id = :debtId and action = 'CREATE_DEBT'
+            """, params);
     }
 }

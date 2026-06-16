@@ -35,6 +35,12 @@ miscobros:
     relayer-from-address: ${BLOCKCHAIN_RELAYER_FROM_ADDRESS:${RELAYER_FROM_ADDRESS:}}
     relayer-private-key: ${BLOCKCHAIN_RELAYER_PRIVATE_KEY:${RELAYER_PRIVATE_KEY:}}
     gas-limit: ${BLOCKCHAIN_GAS_LIMIT:${POLYGON_GAS_LIMIT:250000}}
+  notifications:
+    simulation:
+      enabled: ${NOTIFICATION_SIMULATION_ENABLED:false}
+      fixed-delay-ms: ${NOTIFICATION_SIMULATION_FIXED_DELAY_MS:60000}
+      initial-delay-ms: ${NOTIFICATION_SIMULATION_INITIAL_DELAY_MS:15000}
+      batch-size: ${NOTIFICATION_SIMULATION_BATCH_SIZE:50}
   security:
     oidc-issuer-uri: ${OIDC_ISSUER_URI:}
     oidc-client-id: ${OIDC_CLIENT_ID:}
