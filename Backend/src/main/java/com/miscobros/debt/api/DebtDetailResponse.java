@@ -21,6 +21,7 @@ public record DebtDetailResponse(
     CreditorResponse creditor,
     int completedNotifications,
     int pendingNotifications,
+    List<BlockchainTransactionResponse> blockchainTransactions,
     List<NotificationScheduleItemResponse> notificationSchedule
 ) {
     public record DebtorResponse(

@@ -56,6 +56,10 @@ describe("DebtClaimDetailPage", () => {
     ).toHaveTextContent("18");
     expect(screen.getByRole("button", { name: /Pausar reclamación/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Descargar PDF/i })).toBeInTheDocument();
+    expect(screen.getByText("Creación de reclamación")).toBeInTheDocument();
+    expect(screen.getByText("Registro de notificación")).toBeInTheDocument();
+    expect(screen.getByText("0xcreate")).toBeInTheDocument();
+    expect(screen.getByText("0xnotify")).toBeInTheDocument();
   });
 
   it("pauses active debt claims", async () => {
@@ -74,7 +78,7 @@ describe("DebtClaimDetailPage", () => {
     const user = userEvent.setup();
     vi.spyOn(window, "confirm").mockReturnValue(true);
     getDebtMock.mockResolvedValue(activeDebt());
-    cancelDebtMock.mockResolvedValue({ ...activeDebt(), status: "CANCELLED" });
+    cancelDebtMock.mockImplementation(() => new Promise(() => undefined));
 
     renderWithProviders(<DebtClaimDetailPage />);
 
@@ -82,6 +86,30 @@ describe("DebtClaimDetailPage", () => {
 
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("no se puede deshacer"));
     expect(cancelDebtMock).toHaveBeenCalledWith("claim-1");
+    expect(await screen.findByRole("status")).toHaveTextContent("Transacción enviada a blockchain");
+  });
+
+  it("shows final cancellation transaction hash instead of lifecycle buttons", async () => {
+    getDebtMock.mockResolvedValue(cancelledDebt());
+
+    renderWithProviders(<DebtClaimDetailPage />);
+
+    expect(await screen.findByText("Reclamación cancelada en blockchain")).toBeInTheDocument();
+    expect(screen.getAllByText("0xcancel")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Pausar reclamación/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Cancelar reclamación/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Cerrar reclamación/i })).not.toBeInTheDocument();
+  });
+
+  it("shows final close transaction hash instead of lifecycle buttons", async () => {
+    getDebtMock.mockResolvedValue(closedDebt());
+
+    renderWithProviders(<DebtClaimDetailPage />);
+
+    expect(await screen.findByText("Reclamación cerrada en blockchain")).toBeInTheDocument();
+    expect(screen.getAllByText("0xclose")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Cancelar reclamación/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Cerrar reclamación/i })).not.toBeInTheDocument();
   });
 
   it("downloads a pdf report", async () => {
@@ -123,6 +151,38 @@ function activeDebt() {
     },
     completedNotifications: 2,
     pendingNotifications: 5,
+    blockchainTransactions: [
+      {
+        id: "tx-create",
+        action: "CREATE_DEBT",
+        status: "SENT",
+        chainId: 80002,
+        contractAddress: "0x0000000000000000000000000000000000000001",
+        fromAddress: "0x0000000000000000000000000000000000000002",
+        transactionHash: "0xcreate",
+        errorMessage: null,
+        attempts: 1,
+        notificationScheduleId: null,
+        notificationSequenceNumber: null,
+        createdAt: "2026-06-15T03:14:28.731595Z",
+        updatedAt: "2026-06-15T03:15:28.731595Z",
+      },
+      {
+        id: "tx-notification-1",
+        action: "REGISTER_NOTIFICATION",
+        status: "SENT",
+        chainId: 80002,
+        contractAddress: "0x0000000000000000000000000000000000000001",
+        fromAddress: "0x0000000000000000000000000000000000000002",
+        transactionHash: "0xnotify",
+        errorMessage: null,
+        attempts: 1,
+        notificationScheduleId: "schedule-1",
+        notificationSequenceNumber: 1,
+        createdAt: "2026-06-18T09:00:00.000000Z",
+        updatedAt: "2026-06-18T09:01:00.000000Z",
+      },
+    ],
     notificationSchedule: [
       {
         sequenceNumber: 1,
@@ -130,6 +190,58 @@ function activeDebt() {
         channels: ["EMAIL", "SMS"],
         status: "PENDING" as const,
         timelineStatus: "COMPLETED" as const,
+      },
+    ],
+  };
+}
+
+function cancelledDebt() {
+  return {
+    ...activeDebt(),
+    status: "CANCELLED" as const,
+    blockchainStatus: "SENT" as const,
+    blockchainTransactions: [
+      ...activeDebt().blockchainTransactions,
+      {
+        id: "tx-cancel",
+        action: "CANCEL_DEBT",
+        status: "SENT",
+        chainId: 31337,
+        contractAddress: "0x0000000000000000000000000000000000000001",
+        fromAddress: "0x0000000000000000000000000000000000000002",
+        transactionHash: "0xcancel",
+        errorMessage: null,
+        attempts: 1,
+        notificationScheduleId: null,
+        notificationSequenceNumber: null,
+        createdAt: "2026-06-20T10:00:00.000000Z",
+        updatedAt: "2026-06-20T10:01:00.000000Z",
+      },
+    ],
+  };
+}
+
+function closedDebt() {
+  return {
+    ...activeDebt(),
+    status: "CLOSED" as const,
+    blockchainStatus: "SENT" as const,
+    blockchainTransactions: [
+      ...activeDebt().blockchainTransactions,
+      {
+        id: "tx-close",
+        action: "CLOSE_DEBT",
+        status: "SENT",
+        chainId: 31337,
+        contractAddress: "0x0000000000000000000000000000000000000001",
+        fromAddress: "0x0000000000000000000000000000000000000002",
+        transactionHash: "0xclose",
+        errorMessage: null,
+        attempts: 1,
+        notificationScheduleId: null,
+        notificationSequenceNumber: null,
+        createdAt: "2026-06-20T10:00:00.000000Z",
+        updatedAt: "2026-06-20T10:01:00.000000Z",
       },
     ],
   };

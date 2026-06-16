@@ -34,6 +34,22 @@ export type CreateDebtResponse = {
 
 export type DebtLifecycleStatus = "ACTIVE" | "PAUSED" | "CANCELLED" | "CLOSED";
 
+export type BlockchainTransaction = {
+  id: string;
+  action: "CREATE_DEBT" | "REGISTER_NOTIFICATION" | "CLOSE_DEBT" | "CANCEL_DEBT" | string;
+  status: "PENDING" | "SENT" | "FAILED_RETRYABLE" | string;
+  chainId: number | null;
+  contractAddress: string | null;
+  fromAddress: string | null;
+  transactionHash: string | null;
+  errorMessage: string | null;
+  attempts: number;
+  notificationScheduleId: string | null;
+  notificationSequenceNumber: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type NotificationScheduleItem = {
   sequenceNumber: number;
   scheduledDate: string;
@@ -70,6 +86,7 @@ export type DebtDetail = CreateDebtResponse & {
   };
   completedNotifications: number;
   pendingNotifications: number;
+  blockchainTransactions: BlockchainTransaction[];
 };
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";

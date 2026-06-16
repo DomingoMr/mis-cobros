@@ -47,6 +47,42 @@ public class BlockchainSubmissionService {
         return submitLifecycleDebtIfConfigured(debtId, "CANCEL_DEBT", blockchainClient::cancelDebt);
     }
 
+    public Optional<String> submitNotificationIfConfigured(
+        UUID debtId,
+        UUID notificationScheduleId,
+        int notificationSequenceNumber
+    ) {
+        if (!properties.enabled()) {
+            return Optional.empty();
+        }
+
+        var blockchainDebt = repository.findBlockchainDebtById(debtId)
+            .orElseThrow(DebtQueryService.DebtNotFoundException::new);
+        UUID transactionId = UUID.randomUUID();
+        repository.insertBlockchainTransaction(
+            transactionId,
+            debtId,
+            "REGISTER_NOTIFICATION",
+            notificationScheduleId,
+            notificationSequenceNumber);
+
+        try {
+            Optional<String> transactionHash = blockchainClient.registerNotification(blockchainDebt.onchainDebtId());
+            transactionHash.ifPresent(txHash -> repository.markBlockchainTransactionSent(
+                transactionId,
+                properties.chainId(),
+                properties.debtRegistryAddress(),
+                properties.relayerFromAddress(),
+                txHash));
+            return transactionHash;
+        } catch (RuntimeException exception) {
+            repository.markBlockchainTransactionFailed(transactionId, "Blockchain transaction failed");
+            throw new BlockchainSubmissionException(
+                "Could not submit REGISTER_NOTIFICATION transaction",
+                exception);
+        }
+    }
+
     private Optional<String> submitLifecycleDebtIfConfigured(
         UUID debtId,
         String action,
@@ -65,16 +101,15 @@ public class BlockchainSubmissionService {
             Optional<String> transactionHash = operation.submit(
                 blockchainDebt.onchainDebtId(),
                 blockchainDebt.commitment());
-            transactionHash.ifPresent(txHash -> repository.markBlockchainActionSent(
-                debtId,
-                action,
+            transactionHash.ifPresent(txHash -> repository.markBlockchainTransactionSent(
+                transactionId,
                 properties.chainId(),
                 properties.debtRegistryAddress(),
                 properties.relayerFromAddress(),
                 txHash));
             return transactionHash;
         } catch (RuntimeException exception) {
-            repository.markBlockchainActionFailed(debtId, action, "Blockchain transaction failed");
+            repository.markBlockchainTransactionFailed(transactionId, "Blockchain transaction failed");
             throw new BlockchainSubmissionException("Could not submit " + action + " transaction", exception);
         }
     }

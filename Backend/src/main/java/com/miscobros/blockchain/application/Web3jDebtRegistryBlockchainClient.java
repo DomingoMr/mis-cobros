@@ -2,6 +2,7 @@ package com.miscobros.blockchain.application;
 
 import com.miscobros.blockchain.config.BlockchainProperties;
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
@@ -38,16 +39,30 @@ class Web3jDebtRegistryBlockchainClient implements DebtRegistryBlockchainClient 
         return sendDebtRegistryTransaction("cancelDebt", onchainDebtId, cancellationCommitment);
     }
 
+    @Override
+    public Optional<String> registerNotification(String onchainDebtId) {
+        return sendDebtRegistryTransaction(
+            "registerNotification",
+            List.of(new Bytes32(hexToBytes(onchainDebtId))));
+    }
+
     private Optional<String> sendDebtRegistryTransaction(String functionName, String onchainDebtId, String commitment) {
-        if (!isConfigured()) {
+        return sendDebtRegistryTransaction(
+            functionName,
+            List.of(new Bytes32(hexToBytes(onchainDebtId)), new Bytes32(hexToBytes(commitment))));
+    }
+
+    private Optional<String> sendDebtRegistryTransaction(String functionName, List<org.web3j.abi.datatypes.Type> inputs) {
+        if (!properties.enabled()) {
             return Optional.empty();
         }
+        validateConfiguration();
 
         Web3j web3j = Web3j.build(new HttpService(properties.rpcUrl()));
         try {
             Function function = new Function(
                 functionName,
-                List.of(new Bytes32(hexToBytes(onchainDebtId)), new Bytes32(hexToBytes(commitment))),
+                inputs,
                 List.of());
             String data = FunctionEncoder.encode(function);
             Credentials credentials = Credentials.create(properties.relayerPrivateKey());
@@ -70,12 +85,23 @@ class Web3jDebtRegistryBlockchainClient implements DebtRegistryBlockchainClient 
         }
     }
 
-    private boolean isConfigured() {
-        return properties.enabled()
-            && StringUtils.hasText(properties.rpcUrl())
-            && StringUtils.hasText(properties.debtRegistryAddress())
-            && StringUtils.hasText(properties.relayerPrivateKey())
-            && !"0x0000000000000000000000000000000000000000".equalsIgnoreCase(properties.debtRegistryAddress());
+    private void validateConfiguration() {
+        List<String> missingProperties = new ArrayList<>();
+        if (!StringUtils.hasText(properties.rpcUrl())) {
+            missingProperties.add("miscobros.blockchain.rpc-url");
+        }
+        if (!StringUtils.hasText(properties.debtRegistryAddress())
+            || "0x0000000000000000000000000000000000000000".equalsIgnoreCase(properties.debtRegistryAddress())) {
+            missingProperties.add("miscobros.blockchain.debt-registry-address");
+        }
+        if (!StringUtils.hasText(properties.relayerPrivateKey())) {
+            missingProperties.add("miscobros.blockchain.relayer-private-key");
+        }
+        if (!missingProperties.isEmpty()) {
+            throw new IllegalStateException(
+                "Blockchain is enabled but these properties are not configured: "
+                    + String.join(", ", missingProperties));
+        }
     }
 
     private static byte[] hexToBytes(String value) {

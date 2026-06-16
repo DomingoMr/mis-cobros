@@ -3,3 +3,7 @@ logging:
     com.miscobros: DEBUG
     org.springframework.security: INFO
 
+miscobros:
+  blockchain:
+    chain-id: ${BLOCKCHAIN_CHAIN_ID:${POLYGON_CHAIN_ID:31337}}
+    rpc-url: ${BLOCKCHAIN_RPC_URL:${POLYGON_RPC_URL:http://127.0.0.1:8545}}

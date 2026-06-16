@@ -22,11 +22,14 @@ contract DebtRegistry is AccessControl, Pausable {
     bytes32 commitment;
     DebtStatus status;
     uint64 version;
+    uint64 notificationCount;
     uint64 createdAt;
     uint64 updatedAt;
   }
 
   mapping(bytes32 debtId => Debt debt) private _debts;
+  mapping(bytes32 debtId => mapping(uint64 notificationId => uint64 timestamp))
+    private _notificationTimestamps;
 
   event DebtCreated(
     bytes32 indexed debtId,
@@ -50,6 +53,12 @@ contract DebtRegistry is AccessControl, Pausable {
     bytes32 indexed debtId,
     uint64 version,
     bytes32 commitment,
+    address indexed operator
+  );
+  event DebtNotificationRegistered(
+    bytes32 indexed debtId,
+    uint64 indexed notificationId,
+    uint64 timestamp,
     address indexed operator
   );
 
@@ -84,6 +93,7 @@ contract DebtRegistry is AccessControl, Pausable {
     debt.commitment = commitment;
     debt.status = DebtStatus.Active;
     debt.version = 1;
+    debt.notificationCount = 0;
     debt.createdAt = timestamp;
     debt.updatedAt = timestamp;
 
@@ -140,9 +150,33 @@ contract DebtRegistry is AccessControl, Pausable {
     emit DebtCancelled(debtId, version, cancellationCommitment, msg.sender);
   }
 
+  /// @notice Registers that an off-chain notification has been sent to the debtor.
+  /// @dev Stores only an incrementing notification ID and the block timestamp.
+  function registerNotification(
+    bytes32 debtId
+  ) external onlyRole(OPERATOR_ROLE) whenNotPaused returns (uint64 notificationId) {
+    Debt storage debt = _activeDebt(debtId);
+    notificationId = debt.notificationCount + 1;
+    uint64 timestamp = _currentTimestamp();
+
+    debt.notificationCount = notificationId;
+    debt.updatedAt = timestamp;
+    _notificationTimestamps[debtId][notificationId] = timestamp;
+
+    emit DebtNotificationRegistered(debtId, notificationId, timestamp, msg.sender);
+  }
+
   /// @notice Returns the stored commitment metadata for a debt ID.
   function getDebt(bytes32 debtId) external view returns (Debt memory) {
     return _debts[debtId];
+  }
+
+  /// @notice Returns the on-chain timestamp for a registered notification.
+  function getNotificationTimestamp(
+    bytes32 debtId,
+    uint64 notificationId
+  ) external view returns (uint64) {
+    return _notificationTimestamps[debtId][notificationId];
   }
 
   /// @notice Pauses write operations during incidents or maintenance.

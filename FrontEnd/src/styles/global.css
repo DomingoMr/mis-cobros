@@ -437,6 +437,12 @@ textarea {
   color: #991b1b;
 }
 
+.info-alert {
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
 .success-alert {
   border: 1px solid #bbf7d0;
   background: #f0fdf4;
@@ -643,7 +649,106 @@ textarea {
 .lifecycle-actions {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
   gap: 10px;
+}
+
+.processing-inline {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  color: #1d4ed8;
+  font-weight: 800;
+}
+
+.transaction-status-card {
+  display: grid;
+  min-width: min(620px, 100%);
+  max-width: 760px;
+  gap: 8px;
+  border: 1px solid #dbe3ef;
+  border-radius: 8px;
+  background: #fbfcfe;
+  padding: 12px 14px;
+}
+
+.transaction-status-card p {
+  margin: 0;
+  color: #4b5563;
+  font-size: 0.94rem;
+  font-weight: 750;
+}
+
+.transaction-status-card code {
+  overflow-wrap: anywhere;
+  color: #111827;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.transaction-status-heading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 9px;
+}
+
+.transaction-status-heading svg {
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+}
+
+.transaction-status-heading strong {
+  color: #111827;
+  font-size: 0.98rem;
+  overflow-wrap: anywhere;
+}
+
+.transaction-status-card.completed {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.transaction-status-card.completed svg {
+  color: #15803d;
+}
+
+.transaction-status-card.processing {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.transaction-status-card.processing svg {
+  color: #2563eb;
+}
+
+.transaction-status-card.failed {
+  border-color: #fecdd3;
+  background: #fff1f2;
+}
+
+.transaction-status-card.failed svg {
+  color: #be123c;
+}
+
+.transaction-progress {
+  position: relative;
+  overflow: hidden;
+  height: 6px;
+  border-radius: 999px;
+  background: #dbeafe;
+}
+
+.transaction-progress span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  border-radius: inherit;
+  background: #2563eb;
+  animation: progress-sweep 1.25s ease-in-out infinite;
 }
 
 .detail-grid {
@@ -675,6 +780,10 @@ textarea {
   grid-column: span 2;
 }
 
+.blockchain-transactions.wide {
+  grid-column: span 2;
+}
+
 .detail-item span {
   color: #6b7280;
   font-size: 0.9rem;
@@ -693,9 +802,70 @@ textarea {
   font-size: 0.9rem;
 }
 
+.blockchain-transactions {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.blockchain-transaction {
+  display: grid;
+  gap: 12px;
+  border: 1px solid #dbe3ef;
+  border-radius: 8px;
+  background: #fbfcfe;
+  padding: 16px;
+}
+
+.transaction-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.transaction-heading strong {
+  color: #111827;
+}
+
+.blockchain-transaction dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+}
+
+.blockchain-transaction div {
+  min-width: 0;
+}
+
+.blockchain-transaction dt {
+  color: #6b7280;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.blockchain-transaction dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  color: #111827;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes progress-sweep {
+  0% {
+    transform: translateX(-105%);
+  }
+
+  100% {
+    transform: translateX(245%);
   }
 }
 
@@ -731,7 +901,8 @@ textarea {
   }
 
   .span-2,
-  .detail-item.wide {
+  .detail-item.wide,
+  .blockchain-transactions.wide {
     grid-column: span 1;
   }
 
@@ -744,6 +915,10 @@ textarea {
   }
 
   .detail-items {
+    grid-template-columns: 1fr;
+  }
+
+  .blockchain-transaction dl {
     grid-template-columns: 1fr;
   }
 

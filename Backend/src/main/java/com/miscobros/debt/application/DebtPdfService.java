@@ -61,7 +61,22 @@ public class DebtPdfService {
         document.text("Estado blockchain: " + blockchainStatusLabel(debt.blockchainStatus()));
         document.text("ID on-chain: " + debt.onchainDebtId());
         document.text("Commitment: " + debt.commitment());
-        document.text("Hash de transaccion: " + (debt.transactionHash() == null ? "Pendiente" : debt.transactionHash()));
+        for (var transaction : debt.blockchainTransactions()) {
+            document.text("Transaccion: " + blockchainActionLabel(transaction.action()));
+            document.text("ID transaccion interna: " + transaction.id());
+            document.text("Estado: " + blockchainTransactionStatusLabel(transaction.status()));
+            if (transaction.notificationSequenceNumber() != null) {
+                document.text("Aviso asociado: " + transaction.notificationSequenceNumber());
+            }
+            document.text("Chain ID: " + (transaction.chainId() == null ? "Pendiente" : transaction.chainId()));
+            document.text("Contrato: " + nullSafe(transaction.contractAddress()));
+            document.text("Cuenta emisora: " + nullSafe(transaction.fromAddress()));
+            document.text("Hash: " + nullSafe(transaction.transactionHash()));
+            if (transaction.errorMessage() != null) {
+                document.text("Error: " + transaction.errorMessage());
+            }
+            document.blank();
+        }
         document.blank();
 
         document.section("Calendario y avisos registrados");
@@ -100,6 +115,29 @@ public class DebtPdfService {
             case "FAILED_RETRYABLE" -> "Reintento blockchain";
             default -> status;
         };
+    }
+
+    private String blockchainActionLabel(String action) {
+        return switch (action) {
+            case "CREATE_DEBT" -> "Creacion de reclamacion";
+            case "REGISTER_NOTIFICATION" -> "Registro de notificacion";
+            case "CLOSE_DEBT" -> "Cierre de reclamacion";
+            case "CANCEL_DEBT" -> "Cancelacion de reclamacion";
+            default -> action;
+        };
+    }
+
+    private String blockchainTransactionStatusLabel(String status) {
+        return switch (status) {
+            case "PENDING" -> "Pendiente de envio";
+            case "SENT" -> "Enviada a blockchain";
+            case "FAILED_RETRYABLE" -> "Fallida, reintentable";
+            default -> status;
+        };
+    }
+
+    private String nullSafe(String value) {
+        return value == null ? "Pendiente" : value;
     }
 
     private String timelineStatusLabel(String status) {

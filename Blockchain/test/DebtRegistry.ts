@@ -68,6 +68,7 @@ describe("DebtRegistry", function () {
       expect(debt.commitment).to.equal(commitment);
       expect(debt.status).to.equal(1);
       expect(debt.version).to.equal(1);
+      expect(debt.notificationCount).to.equal(0);
       expect(debt.createdAt).to.equal(nextTimestamp);
       expect(debt.updatedAt).to.equal(nextTimestamp);
     });
@@ -228,6 +229,51 @@ describe("DebtRegistry", function () {
     });
   });
 
+  describe("registerNotification", function () {
+    it("registers debtor notifications with incremental IDs and timestamps", async function () {
+      const { admin, registry, debtId, commitment } = await fixture();
+      await registry.createDebt(debtId, commitment);
+
+      const firstTimestamp = (await time.latest()) + 1;
+      await expect(registry.registerNotification(debtId))
+        .to.emit(registry, "DebtNotificationRegistered")
+        .withArgs(debtId, 1, firstTimestamp, admin.address);
+
+      const secondTimestamp = (await time.latest()) + 1;
+      await expect(registry.registerNotification(debtId))
+        .to.emit(registry, "DebtNotificationRegistered")
+        .withArgs(debtId, 2, secondTimestamp, admin.address);
+
+      const debt = await registry.getDebt(debtId);
+      expect(debt.notificationCount).to.equal(2);
+      expect(debt.updatedAt).to.equal(secondTimestamp);
+      expect(await registry.getNotificationTimestamp(debtId, 1)).to.equal(firstTimestamp);
+      expect(await registry.getNotificationTimestamp(debtId, 2)).to.equal(secondTimestamp);
+    });
+
+    it("rejects unknown, closed and cancelled debts", async function () {
+      const { registry, debtId, commitment, closingCommitment, cancellationCommitment } =
+        await fixture();
+
+      await expect(registry.registerNotification(debtId))
+        .to.be.revertedWithCustomError(registry, "DebtNotActive")
+        .withArgs(debtId);
+
+      await registry.createDebt(debtId, commitment);
+      await registry.closeDebt(debtId, closingCommitment);
+      await expect(registry.registerNotification(debtId))
+        .to.be.revertedWithCustomError(registry, "DebtNotActive")
+        .withArgs(debtId);
+
+      const otherDebtId = ethers.id("cancelled-notification-debt");
+      await registry.createDebt(otherDebtId, commitment);
+      await registry.cancelDebt(otherDebtId, cancellationCommitment);
+      await expect(registry.registerNotification(otherDebtId))
+        .to.be.revertedWithCustomError(registry, "DebtNotActive")
+        .withArgs(otherDebtId);
+    });
+  });
+
   describe("pause controls", function () {
     it("allows pausers to pause and unpause writes", async function () {
       const { admin, pauser, registry, debtId, commitment, updatedCommitment } = await fixture();
@@ -249,6 +295,10 @@ describe("DebtRegistry", function () {
         "EnforcedPause",
       );
       await expect(registry.cancelDebt(debtId, updatedCommitment)).to.be.revertedWithCustomError(
+        registry,
+        "EnforcedPause",
+      );
+      await expect(registry.registerNotification(debtId)).to.be.revertedWithCustomError(
         registry,
         "EnforcedPause",
       );
@@ -296,6 +346,9 @@ describe("DebtRegistry", function () {
         .to.be.revertedWithCustomError(registry, "AccessControlUnauthorizedAccount")
         .withArgs(outsider.address, OPERATOR_ROLE);
       await expect(registry.connect(outsider).cancelDebt(debtId, closingCommitment))
+        .to.be.revertedWithCustomError(registry, "AccessControlUnauthorizedAccount")
+        .withArgs(outsider.address, OPERATOR_ROLE);
+      await expect(registry.connect(outsider).registerNotification(debtId))
         .to.be.revertedWithCustomError(registry, "AccessControlUnauthorizedAccount")
         .withArgs(outsider.address, OPERATOR_ROLE);
     });

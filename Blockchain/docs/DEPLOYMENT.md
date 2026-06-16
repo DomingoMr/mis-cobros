@@ -3,6 +3,9 @@
 This project targets Polygon Amoy first and Polygon Mainnet after audit, operational rehearsals,
 and test coverage gates have passed.
 
+For local application development, use Hardhat Network. It gives the backend a real JSON-RPC
+endpoint without depending on Polygon Amoy or spending testnet funds.
+
 ## Environment
 
 Copy `.env.example` to `.env` and fill in:
@@ -14,6 +17,44 @@ Copy `.env.example` to `.env` and fill in:
 - `POLYGONSCAN_API_KEY`: API key for contract verification.
 
 The deployer account only needs deployment gas if `ADMIN_ADDRESS` is set to a separate multisig.
+
+## Local Hardhat
+
+Start a local JSON-RPC node:
+
+```bash
+npm run node:local
+```
+
+Deploy the registry in another terminal:
+
+```bash
+npm run deploy:local
+```
+
+The local deployment uses chain id `31337` and `http://127.0.0.1:8545`. The script prints the
+backend environment variables. Complete `BLOCKCHAIN_RELAYER_PRIVATE_KEY` with the matching private
+key printed by `npm run node:local`:
+
+```text
+BLOCKCHAIN_ENABLED=true
+BLOCKCHAIN_CHAIN_ID=31337
+BLOCKCHAIN_RPC_URL=http://127.0.0.1:8545
+BLOCKCHAIN_DEBT_REGISTRY_ADDRESS=0x...
+BLOCKCHAIN_RELAYER_FROM_ADDRESS=0x...
+BLOCKCHAIN_RELAYER_PRIVATE_KEY=<hardhat-account-private-key>
+BLOCKCHAIN_GAS_LIMIT=250000
+```
+
+Use one of the private keys printed by `npm run node:local`. By default, the deployer receives
+`OPERATOR_ROLE`, so using the first Hardhat account for deployment and backend signing is the
+simplest local setup.
+
+`deploy:local` ignores `ADMIN_ADDRESS` and uses the first local Hardhat account by default. Set
+`LOCAL_ADMIN_ADDRESS` only if you intentionally want another local admin/operator account.
+
+Hardhat keeps the chain in memory. If the node process is restarted, deploy again and update
+`BLOCKCHAIN_DEBT_REGISTRY_ADDRESS` before starting the backend.
 
 ## Amoy
 

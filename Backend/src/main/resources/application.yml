@@ -29,12 +29,12 @@ management:
 miscobros:
   blockchain:
     enabled: ${BLOCKCHAIN_ENABLED:false}
-    chain-id: ${POLYGON_CHAIN_ID:80002}
-    rpc-url: ${POLYGON_RPC_URL:}
-    debt-registry-address: ${DEBT_REGISTRY_ADDRESS:}
-    relayer-from-address: ${RELAYER_FROM_ADDRESS:}
-    relayer-private-key: ${RELAYER_PRIVATE_KEY:}
-    gas-limit: ${POLYGON_GAS_LIMIT:250000}
+    chain-id: ${BLOCKCHAIN_CHAIN_ID:${POLYGON_CHAIN_ID:80002}}
+    rpc-url: ${BLOCKCHAIN_RPC_URL:${POLYGON_RPC_URL:}}
+    debt-registry-address: ${BLOCKCHAIN_DEBT_REGISTRY_ADDRESS:${DEBT_REGISTRY_ADDRESS:}}
+    relayer-from-address: ${BLOCKCHAIN_RELAYER_FROM_ADDRESS:${RELAYER_FROM_ADDRESS:}}
+    relayer-private-key: ${BLOCKCHAIN_RELAYER_PRIVATE_KEY:${RELAYER_PRIVATE_KEY:}}
+    gas-limit: ${BLOCKCHAIN_GAS_LIMIT:${POLYGON_GAS_LIMIT:250000}}
   security:
     oidc-issuer-uri: ${OIDC_ISSUER_URI:}
     oidc-client-id: ${OIDC_CLIENT_ID:}

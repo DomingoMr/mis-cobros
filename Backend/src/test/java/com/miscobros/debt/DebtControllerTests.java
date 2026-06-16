@@ -90,6 +90,9 @@ class DebtControllerTests {
             .andExpect(jsonPath("$.debtor.name").value("Empresa Ejemplo S.L."))
             .andExpect(jsonPath("$.creditor.iban").value("ES9121000418450200051332"))
             .andExpect(jsonPath("$.reason").value("Factura consultable 2026"))
+            .andExpect(jsonPath("$.blockchainTransactions").isArray())
+            .andExpect(jsonPath("$.blockchainTransactions[0].action").value("CREATE_DEBT"))
+            .andExpect(jsonPath("$.blockchainTransactions[0].status").value("PENDING"))
             .andExpect(jsonPath("$.notificationSchedule").isArray())
             .andExpect(jsonPath("$.notificationSchedule[0].timelineStatus").exists());
     }

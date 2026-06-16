@@ -8,6 +8,7 @@ import {
   Download,
   FileSearch,
   Landmark,
+  LoaderCircle,
   Pause,
   Play,
   SquareCheckBig,
@@ -21,6 +22,7 @@ import {
   getDebt,
   pauseDebt,
   resumeDebt,
+  type BlockchainTransaction,
   type DebtDetail,
   type DebtLifecycleStatus,
 } from "../api/debts";
@@ -83,6 +85,10 @@ export function DebtClaimDetailPage() {
     }
   }
 
+  const pendingLifecycleAction = lifecycleMutation.variables?.action;
+  const isFinalizingOnChain =
+    lifecycleMutation.isPending && (pendingLifecycleAction === "cancel" || pendingLifecycleAction === "close");
+
   return (
     <main className="page">
       <div className="page-inner">
@@ -125,50 +131,57 @@ export function DebtClaimDetailPage() {
 
             <section className="detail-actions" aria-label="Acciones de reclamación">
               <div className="lifecycle-actions">
-                {debt.status === "ACTIVE" ? (
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    onClick={() => handleLifecycleAction("pause")}
-                    disabled={lifecycleMutation.isPending}
-                  >
-                    <Pause aria-hidden="true" />
-                    Pausar reclamación
-                  </button>
-                ) : null}
-                {debt.status === "PAUSED" ? (
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    onClick={() => handleLifecycleAction("resume")}
-                    disabled={lifecycleMutation.isPending}
-                  >
-                    <Play aria-hidden="true" />
-                    Reanudar reclamación
-                  </button>
-                ) : null}
-                {canFinalize(debt.status) ? (
+                {isFinalizingOnChain ? (
+                  <LifecycleProcessingNotice action={pendingLifecycleAction} />
+                ) : (
                   <>
-                    <button
-                      className="secondary-button danger-button"
-                      type="button"
-                      onClick={() => handleLifecycleAction("cancel")}
-                      disabled={lifecycleMutation.isPending}
-                    >
-                      <Ban aria-hidden="true" />
-                      Cancelar reclamación
-                    </button>
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      onClick={() => handleLifecycleAction("close")}
-                      disabled={lifecycleMutation.isPending}
-                    >
-                      <SquareCheckBig aria-hidden="true" />
-                      Cerrar reclamación
-                    </button>
+                    {debt.status === "ACTIVE" ? (
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={() => handleLifecycleAction("pause")}
+                        disabled={lifecycleMutation.isPending}
+                      >
+                        <Pause aria-hidden="true" />
+                        Pausar reclamación
+                      </button>
+                    ) : null}
+                    {debt.status === "PAUSED" ? (
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={() => handleLifecycleAction("resume")}
+                        disabled={lifecycleMutation.isPending}
+                      >
+                        <Play aria-hidden="true" />
+                        Reanudar reclamación
+                      </button>
+                    ) : null}
+                    {canFinalize(debt.status) ? (
+                      <>
+                        <button
+                          className="secondary-button danger-button"
+                          type="button"
+                          onClick={() => handleLifecycleAction("cancel")}
+                          disabled={lifecycleMutation.isPending}
+                        >
+                          <Ban aria-hidden="true" />
+                          Cancelar reclamación
+                        </button>
+                        <button
+                          className="secondary-button"
+                          type="button"
+                          onClick={() => handleLifecycleAction("close")}
+                          disabled={lifecycleMutation.isPending}
+                        >
+                          <SquareCheckBig aria-hidden="true" />
+                          Cerrar reclamación
+                        </button>
+                      </>
+                    ) : null}
+                    {isFinalized(debt.status) ? <FinalizedLifecycleNotice debt={debt} /> : null}
                   </>
-                ) : null}
+                )}
               </div>
 
               <button
@@ -181,6 +194,13 @@ export function DebtClaimDetailPage() {
                 {pdfMutation.isPending ? "Generando PDF..." : "Descargar PDF"}
               </button>
             </section>
+
+            {lifecycleMutation.isPending && !isFinalizingOnChain ? (
+              <div className="alert info-alert" role="status">
+                <LoaderCircle className="spin" aria-hidden="true" />
+                <span>Actualizando el estado de la reclamación...</span>
+              </div>
+            ) : null}
 
             {lifecycleMutation.isError ? (
               <div className="alert error-alert" role="alert">
@@ -222,7 +242,7 @@ export function DebtClaimDetailPage() {
                 <DetailItem label="Estado" value={formatBlockchainStatus(debt.blockchainStatus)} />
                 <DetailItem label="ID on-chain" value={debt.onchainDebtId} wide mono />
                 <DetailItem label="Commitment" value={debt.commitment} wide mono />
-                <DetailItem label="Hash transacción" value={debt.transactionHash ?? "Pendiente"} wide mono />
+                <BlockchainTransactions transactions={debt.blockchainTransactions} />
               </DetailSection>
             </div>
 
@@ -268,6 +288,10 @@ function canFinalize(status: DebtLifecycleStatus) {
   return status === "ACTIVE" || status === "PAUSED";
 }
 
+function isFinalized(status: DebtLifecycleStatus) {
+  return status === "CANCELLED" || status === "CLOSED";
+}
+
 function lifecycleStatusClass(status: DebtLifecycleStatus) {
   const classes: Record<DebtLifecycleStatus, string> = {
     ACTIVE: "success",
@@ -288,6 +312,72 @@ function formatLifecycleStatus(status: DebtLifecycleStatus) {
   };
 
   return labels[status];
+}
+
+function LifecycleProcessingNotice({ action }: { action: LifecycleAction | undefined }) {
+  return (
+    <div className="transaction-status-card processing" role="status">
+      <div className="transaction-status-heading">
+        <LoaderCircle className="spin" aria-hidden="true" />
+        <strong>{action === "close" ? "Cerrando reclamación" : "Cancelando reclamación"}</strong>
+      </div>
+      <p>Transacción enviada a blockchain. Esperando confirmación...</p>
+      <div className="transaction-progress" aria-hidden="true">
+        <span />
+      </div>
+    </div>
+  );
+}
+
+function FinalizedLifecycleNotice({ debt }: { debt: DebtDetail }) {
+  const transaction = findFinalizationTransaction(debt);
+  const closed = debt.status === "CLOSED";
+  const actionLabel = closed ? "cerrada" : "cancelada";
+
+  if (transaction?.status === "PENDING") {
+    return (
+      <div className="transaction-status-card processing" role="status">
+        <div className="transaction-status-heading">
+          <LoaderCircle className="spin" aria-hidden="true" />
+          <strong>Reclamación {actionLabel}. Confirmación blockchain pendiente</strong>
+        </div>
+        <p>La operación está registrada y la transacción sigue procesándose.</p>
+        <div className="transaction-progress" aria-hidden="true">
+          <span />
+        </div>
+      </div>
+    );
+  }
+
+  if (transaction?.status === "FAILED_RETRYABLE") {
+    return (
+      <div className="transaction-status-card failed" role="alert">
+        <div className="transaction-status-heading">
+          <CircleAlert aria-hidden="true" />
+          <strong>Reclamación {actionLabel}. Registro blockchain con incidencia</strong>
+        </div>
+        <p>{transaction.errorMessage ?? "La transacción no se ha podido confirmar."}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="transaction-status-card completed" role="status">
+      <div className="transaction-status-heading">
+        <SquareCheckBig aria-hidden="true" />
+        <strong>Reclamación {actionLabel} en blockchain</strong>
+      </div>
+      <p>Hash de la transacción</p>
+      <code>{transaction?.transactionHash ?? "Pendiente de registrar"}</code>
+    </div>
+  );
+}
+
+function findFinalizationTransaction(debt: DebtDetail) {
+  const action = debt.status === "CLOSED" ? "CLOSE_DEBT" : "CANCEL_DEBT";
+  return debt.blockchainTransactions
+    .filter((transaction) => transaction.action === action)
+    .sort((left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime())[0];
 }
 
 function DetailSection({
@@ -329,6 +419,69 @@ function DetailItem({
   );
 }
 
+function BlockchainTransactions({ transactions }: { transactions: BlockchainTransaction[] }) {
+  if (transactions.length === 0) {
+    return (
+      <div className="blockchain-transactions wide">
+        <p className="empty-state">Todavía no hay transacciones blockchain registradas.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="blockchain-transactions wide">
+      {transactions.map((transaction) => (
+        <article key={transaction.id} className="blockchain-transaction">
+          <div className="transaction-heading">
+            <strong>{formatBlockchainAction(transaction.action)}</strong>
+            <span className={`status-pill ${blockchainTransactionStatusClass(transaction.status)}`}>
+              {formatBlockchainTransactionStatus(transaction.status)}
+            </span>
+          </div>
+          <dl>
+            <div>
+              <dt>ID interno</dt>
+              <dd className="mono">{transaction.id}</dd>
+            </div>
+            {transaction.notificationSequenceNumber ? (
+              <div>
+                <dt>Aviso asociado</dt>
+                <dd>{transaction.notificationSequenceNumber}</dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>Hash</dt>
+              <dd className="mono">{transaction.transactionHash ?? "Pendiente"}</dd>
+            </div>
+            <div>
+              <dt>Chain ID</dt>
+              <dd>{transaction.chainId ?? "Pendiente"}</dd>
+            </div>
+            <div>
+              <dt>Contrato</dt>
+              <dd className="mono">{transaction.contractAddress ?? "Pendiente"}</dd>
+            </div>
+            <div>
+              <dt>Emisor</dt>
+              <dd className="mono">{transaction.fromAddress ?? "Pendiente"}</dd>
+            </div>
+            <div>
+              <dt>Fecha registro</dt>
+              <dd>{formatDateTime(transaction.createdAt)}</dd>
+            </div>
+            {transaction.errorMessage ? (
+              <div>
+                <dt>Error</dt>
+                <dd>{transaction.errorMessage}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("es-ES", {
     style: "currency",
@@ -340,6 +493,13 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat("es-ES").format(new Date(`${value}T00:00:00`));
 }
 
+function formatDateTime(value: string) {
+  return new Intl.DateTimeFormat("es-ES", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
 function formatBlockchainStatus(status: string) {
   const labels: Record<string, string> = {
     PENDING_ONCHAIN: "Pendiente blockchain",
@@ -348,4 +508,35 @@ function formatBlockchainStatus(status: string) {
   };
 
   return labels[status] ?? status;
+}
+
+function formatBlockchainAction(action: string) {
+  const labels: Record<string, string> = {
+    CREATE_DEBT: "Creación de reclamación",
+    REGISTER_NOTIFICATION: "Registro de notificación",
+    CLOSE_DEBT: "Cierre de reclamación",
+    CANCEL_DEBT: "Cancelación de reclamación",
+  };
+
+  return labels[action] ?? action;
+}
+
+function formatBlockchainTransactionStatus(status: string) {
+  const labels: Record<string, string> = {
+    PENDING: "Pendiente de envío",
+    SENT: "Enviada a blockchain",
+    FAILED_RETRYABLE: "Fallida, reintentable",
+  };
+
+  return labels[status] ?? status;
+}
+
+function blockchainTransactionStatusClass(status: string) {
+  const classes: Record<string, string> = {
+    PENDING: "warning",
+    SENT: "success",
+    FAILED_RETRYABLE: "danger",
+  };
+
+  return classes[status] ?? "neutral";
 }

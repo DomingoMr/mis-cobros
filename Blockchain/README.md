@@ -27,6 +27,7 @@ struct Debt {
   uint64 version;
   uint64 createdAt;
   uint64 updatedAt;
+  uint64 notificationCount;
 }
 ```
 
@@ -36,7 +37,9 @@ Lifecycle:
 - `updateDebt(bytes32 debtId, bytes32 newCommitment)`
 - `closeDebt(bytes32 debtId, bytes32 closingCommitment)`
 - `cancelDebt(bytes32 debtId, bytes32 cancellationCommitment)`
+- `registerNotification(bytes32 debtId)`
 - `getDebt(bytes32 debtId)`
+- `getNotificationTimestamp(bytes32 debtId, uint64 notificationId)`
 - `pause()`
 - `unpause()`
 
@@ -77,6 +80,22 @@ npm run slither
 ## Deployment
 
 Copy `.env.example` to `.env` and fill in RPC, deployer, Polygonscan, and admin variables.
+
+Local Hardhat network:
+
+```bash
+npm run node:local
+```
+
+In another terminal:
+
+```bash
+npm run deploy:local
+```
+
+The deploy script prints the `BLOCKCHAIN_*` variables that the backend needs. Keep the Hardhat node
+running while the backend uses it; if the node restarts, redeploy the contract and update
+`BLOCKCHAIN_DEBT_REGISTRY_ADDRESS`.
 
 Polygon Amoy:
 

@@ -1,9 +1,11 @@
 package com.miscobros.debt.application;
 
+import com.miscobros.debt.api.BlockchainTransactionResponse;
 import com.miscobros.debt.api.CreateDebtResponse;
 import com.miscobros.debt.api.DebtDetailResponse;
 import com.miscobros.debt.api.DebtSummaryResponse;
 import com.miscobros.debt.api.NotificationScheduleItemResponse;
+import com.miscobros.debt.persistence.BlockchainTransactionRecord;
 import com.miscobros.debt.persistence.DebtClaimDetailRecord;
 import com.miscobros.debt.persistence.DebtClaimRecord;
 import com.miscobros.debt.persistence.DebtClaimSummaryRecord;
@@ -57,7 +59,8 @@ public final class DebtResponseMapper {
 
     public static DebtDetailResponse toDetailResponse(
         DebtClaimDetailRecord record,
-        List<NotificationScheduleRecord> notificationSchedule
+        List<NotificationScheduleRecord> notificationSchedule,
+        List<BlockchainTransactionRecord> blockchainTransactions
     ) {
         return new DebtDetailResponse(
             record.id(),
@@ -82,7 +85,29 @@ public final class DebtResponseMapper {
                 record.creditorIban()),
             completedNotifications(notificationSchedule),
             pendingNotifications(notificationSchedule),
+            toBlockchainTransactionResponse(blockchainTransactions),
             toScheduleResponse(notificationSchedule));
+    }
+
+    private static List<BlockchainTransactionResponse> toBlockchainTransactionResponse(
+        List<BlockchainTransactionRecord> blockchainTransactions
+    ) {
+        return blockchainTransactions.stream()
+            .map(record -> new BlockchainTransactionResponse(
+                record.id(),
+                record.action(),
+                record.status(),
+                record.chainId(),
+                record.contractAddress(),
+                record.fromAddress(),
+                record.transactionHash(),
+                record.errorMessage(),
+                record.attempts(),
+                record.notificationScheduleId(),
+                record.notificationSequenceNumber(),
+                record.createdAt(),
+                record.updatedAt()))
+            .toList();
     }
 
     private static List<NotificationScheduleItemResponse> toScheduleResponse(

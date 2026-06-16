@@ -29,11 +29,29 @@ docker compose -f infra/docker-compose.yml up -d postgres
 PostgreSQL queda expuesto en `localhost:5433` para no interferir con instalaciones locales
 que ya usen el puerto `5432`.
 
+Blockchain local con Hardhat:
+
+```bash
+cd Blockchain
+npm install
+npm run node:local
+```
+
+En otra terminal:
+
+```bash
+cd Blockchain
+npm run deploy:local
+```
+
+Si el nodo Hardhat esta recien arrancado y este es el primer despliegue, el backend ya conoce la
+direccion local deterministica del contrato mediante el perfil `hardhat`.
+
 Backend:
 
 ```bash
 cd Backend
-mvn spring-boot:run
+SPRING_PROFILES_ACTIVE=local,hardhat mvn spring-boot:run
 ```
 
 Frontend:

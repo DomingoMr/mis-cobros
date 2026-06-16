@@ -6,6 +6,7 @@ import "solidity-coverage";
 loadEnv();
 
 const {
+  HARDHAT_LOCAL_RPC_URL,
   POLYGON_AMOY_RPC_URL,
   POLYGON_MAINNET_RPC_URL,
   DEPLOYER_PRIVATE_KEY,
@@ -30,6 +31,10 @@ const config: HardhatUserConfig = {
   },
   networks: {
     hardhat: {
+      chainId: 31337,
+    },
+    localhost: {
+      url: HARDHAT_LOCAL_RPC_URL ?? "http://127.0.0.1:8545",
       chainId: 31337,
     },
     polygonAmoy: {

@@ -30,7 +30,8 @@ public class DebtQueryService {
         return repository.findDetailById(debtId)
             .map(record -> DebtResponseMapper.toDetailResponse(
                 record,
-                repository.findNotificationScheduleByDebtId(record.id())))
+                repository.findNotificationScheduleByDebtId(record.id()),
+                repository.findBlockchainTransactionsByDebtId(record.id())))
             .orElseThrow(DebtNotFoundException::new);
     }
 
