@@ -1,11 +1,16 @@
 package com.miscobros.debt.persistence;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 
 public record NotificationScheduleRecord(
     int sequenceNumber,
     LocalDate scheduledDate,
     String channel,
-    String status
+    String status,
+    String provider,
+    String providerMessageId,
+    OffsetDateTime sentAt,
+    String lastErrorMessage
 ) {
 }

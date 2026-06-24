@@ -1,6 +1,8 @@
 spring:
   application:
     name: miscobros-backend
+  config:
+    import: optional:file:.env[.properties]
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/miscobros}
     username: ${DATABASE_USERNAME:miscobros}
@@ -36,6 +38,26 @@ miscobros:
     relayer-private-key: ${BLOCKCHAIN_RELAYER_PRIVATE_KEY:${RELAYER_PRIVATE_KEY:}}
     gas-limit: ${BLOCKCHAIN_GAS_LIMIT:${POLYGON_GAS_LIMIT:250000}}
   notifications:
+    delivery:
+      provider: ${NOTIFICATION_PROVIDER:mock}
+      portal-base-url: ${NOTIFICATION_PORTAL_BASE_URL:http://localhost:5173}
+      enabled-channels: ${NOTIFICATION_ENABLED_CHANNELS:EMAIL}
+      email-enabled: ${NOTIFICATION_EMAIL_ENABLED:true}
+      sms-enabled: ${NOTIFICATION_SMS_ENABLED:false}
+    aws:
+      region: ${AWS_REGION:eu-north-1}
+      access-key-id: ${AWS_ACCESS_KEY_ID:}
+      secret-access-key: ${AWS_SECRET_ACCESS_KEY:}
+      ses:
+        from-email: ${AWS_SES_FROM_EMAIL:noreplay@mcnotifica.com}
+        from-name: ${AWS_SES_FROM_NAME:MisCobros}
+        reply-to-email: ${AWS_SES_REPLY_TO_EMAIL:}
+    twilio:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      messaging-service-sid: ${TWILIO_MESSAGING_SERVICE_SID:}
+      from-phone-number: ${TWILIO_FROM_PHONE_NUMBER:}
+      default-country-code: "${TWILIO_SMS_DEFAULT_COUNTRY_CODE:+34}"
     simulation:
       enabled: ${NOTIFICATION_SIMULATION_ENABLED:false}
       fixed-delay-ms: ${NOTIFICATION_SIMULATION_FIXED_DELAY_MS:60000}

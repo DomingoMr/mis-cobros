@@ -45,7 +45,96 @@ Si despliegas otro contrato antes o cambias la direccion local, sobrescribe solo
 - `hardhat`: activa blockchain local contra Hardhat Network.
 - `test`: pruebas automatizadas.
 
+## Notificaciones por email y SMS
+
+El backend mantiene dos modos de envio:
+
+- `mock`: modo por defecto. No llama a proveedores externos y guarda identificadores simulados.
+- `aws`: envia emails con Amazon SES y SMS con Twilio.
+
+Configuracion minima para activar email con Amazon SES:
+
+```bash
+NOTIFICATION_PROVIDER=aws
+NOTIFICATION_ENABLED_CHANNELS=EMAIL
+NOTIFICATION_EMAIL_ENABLED=true
+NOTIFICATION_SMS_ENABLED=false
+AWS_REGION=eu-north-1
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+AWS_SES_FROM_EMAIL=noreplay@mcnotifica.com
+AWS_SES_FROM_NAME=MisCobros
+AWS_SES_REPLY_TO_EMAIL=
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_MESSAGING_SERVICE_SID=
+TWILIO_FROM_PHONE_NUMBER=
+TWILIO_SMS_DEFAULT_COUNTRY_CODE=+34
+```
+
+Ejemplo local contra Hardhat usando AWS para notificaciones:
+
+```bash
+SPRING_PROFILES_ACTIVE=local,hardhat \
+BLOCKCHAIN_ENABLED=true \
+NOTIFICATION_PROVIDER=aws \
+NOTIFICATION_ENABLED_CHANNELS=EMAIL \
+NOTIFICATION_EMAIL_ENABLED=true \
+NOTIFICATION_SMS_ENABLED=false \
+AWS_REGION=eu-north-1 \
+AWS_SES_FROM_EMAIL=noreplay@mcnotifica.com \
+mvn spring-boot:run
+```
+
+Si el backend se ejecuta en AWS con un IAM Role, puedes omitir `AWS_ACCESS_KEY_ID` y
+`AWS_SECRET_ACCESS_KEY`. El SDK usara la cadena de credenciales por defecto para SES.
+
+Para activar SMS con Twilio anade:
+
+```bash
+NOTIFICATION_ENABLED_CHANNELS=EMAIL,SMS
+NOTIFICATION_SMS_ENABLED=true
+TWILIO_ACCOUNT_SID=AC...
+TWILIO_AUTH_TOKEN=...
+TWILIO_MESSAGING_SERVICE_SID=MG...
+# Alternativa si no usas Messaging Service:
+# TWILIO_FROM_PHONE_NUMBER=+1...
+TWILIO_SMS_DEFAULT_COUNTRY_CODE=+34
+```
+
+Los SMS se normalizan a formato E.164. Si el usuario introduce `600000000`, el backend usa
+`TWILIO_SMS_DEFAULT_COUNTRY_CODE` y lo envia como `+34600000000`.
+`TWILIO_ACCOUNT_SID` es el Account SID de la cuenta y debe empezar por `AC`. Si usas un Messaging
+Service, su SID empieza por `MG` y va en `TWILIO_MESSAGING_SERVICE_SID`.
+
+Mientras no este configurado SMS, usa `NOTIFICATION_SMS_ENABLED=false`. El canal SMS quedara marcado
+como `SKIPPED` y no bloqueara el registro del aviso ni la transaccion blockchain de notificacion.
+Cuando Twilio este listo, cambia a `NOTIFICATION_ENABLED_CHANNELS=EMAIL,SMS` y
+`NOTIFICATION_SMS_ENABLED=true`.
+
+Al arrancar con `NOTIFICATION_PROVIDER=aws`, la consola debe mostrar la configuracion de clientes
+AWS sin imprimir secretos:
+
+```text
+Configuring Amazon SES client region=eu-north-1 fromEmail=noreplay@mcnotifica.com credentialsSource=static-properties
+```
+
+Al enviar un aviso, la consola debe mostrar el proveedor y el `providerMessageId`. Si SES o Twilio
+rechazan el envio, se registrara el motivo real devuelto por el proveedor.
+
+Los emails y SMS no incluyen datos sensibles de la deuda. Solo comunican que hay una
+comunicacion pendiente y remiten al canal seguro de consulta.
+
+La guia paso a paso para crear la cuenta, verificar el dominio y sacar SES del sandbox esta en
+`docs/CONFIGURACION_AWS_NOTIFICACIONES.md`.
+
 ## Variables
 
 Puedes copiar `.env.example` a `.env` si necesitas sobrescribir valores concretos, pero para el
 flujo local normal basta con el perfil `local,hardhat`.
+Al arrancar desde la carpeta `Backend`, Spring importa automaticamente `Backend/.env`, por lo que
+no hace falta exportar manualmente las variables de negocio con `source .env`. Sigue indicando el
+perfil de ejecucion en el comando o en la run configuration del IDE, por ejemplo
+`SPRING_PROFILES_ACTIVE=local,hardhat mvn spring-boot:run`. Si ejecutas el backend desde otra
+carpeta o desde el IDE, revisa que el directorio de trabajo sea `Backend` o configura las variables
+en la run configuration.

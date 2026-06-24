@@ -54,6 +54,12 @@ cd Backend
 SPRING_PROFILES_ACTIVE=local,hardhat mvn spring-boot:run
 ```
 
+Notificaciones externas:
+
+Por defecto el backend usa `NOTIFICATION_PROVIDER=mock`, que simula el envio de emails y SMS.
+Para enviar notificaciones reales, configura Amazon SES para email y Twilio para SMS, y arranca el backend con
+`NOTIFICATION_PROVIDER=aws`. Los detalles estan en `Backend/README.md`.
+
 Frontend:
 
 ```bash

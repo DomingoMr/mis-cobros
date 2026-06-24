@@ -131,27 +131,40 @@ public final class DebtResponseMapper {
     }
 
     private static String statusFor(List<NotificationScheduleRecord> records) {
+        boolean hasSentChannel = records.stream().anyMatch(record -> record.status().equals("SENT"));
+        boolean allFinal = records.stream().allMatch(DebtResponseMapper::isFinalNotificationStatus);
+        if (hasSentChannel && allFinal) {
+            return "SENT";
+        }
+
         String firstStatus = records.getFirst().status();
         boolean allSameStatus = records.stream().allMatch(record -> record.status().equals(firstStatus));
         return allSameStatus ? firstStatus : "PARTIAL";
     }
 
     private static String timelineStatusFor(List<NotificationScheduleRecord> records) {
-        return records.stream().allMatch(record -> record.status().equals("SENT")) ? "COMPLETED" : "PENDING";
+        boolean hasSentChannel = records.stream().anyMatch(record -> record.status().equals("SENT"));
+        boolean allFinal = records.stream().allMatch(DebtResponseMapper::isFinalNotificationStatus);
+        return hasSentChannel && allFinal ? "COMPLETED" : "PENDING";
     }
 
     private static int completedNotifications(List<NotificationScheduleRecord> notificationSchedule) {
         return recordsBySequence(notificationSchedule).values().stream()
-            .filter(records -> records.stream().allMatch(record -> record.status().equals("SENT")))
+            .filter(records -> records.stream().anyMatch(record -> record.status().equals("SENT"))
+                && records.stream().allMatch(DebtResponseMapper::isFinalNotificationStatus))
             .toList()
             .size();
     }
 
     private static int pendingNotifications(List<NotificationScheduleRecord> notificationSchedule) {
         return recordsBySequence(notificationSchedule).values().stream()
-            .filter(records -> records.stream().anyMatch(record -> !record.status().equals("SENT")))
+            .filter(records -> records.stream().anyMatch(record -> !isFinalNotificationStatus(record)))
             .toList()
             .size();
+    }
+
+    private static boolean isFinalNotificationStatus(NotificationScheduleRecord record) {
+        return record.status().equals("SENT") || record.status().equals("SKIPPED");
     }
 
     private static Map<Integer, List<NotificationScheduleRecord>> recordsBySequence(

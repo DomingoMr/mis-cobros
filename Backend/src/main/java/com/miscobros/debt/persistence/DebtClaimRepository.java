@@ -213,16 +213,12 @@ public class DebtClaimRepository {
 
     public List<NotificationScheduleRecord> findNotificationScheduleByDebtId(UUID debtId) {
         return jdbcTemplate.query("""
-            select sequence_number, scheduled_date, channel, status
+            select sequence_number, scheduled_date, channel, status,
+                   provider, provider_message_id, sent_at, last_error_message
             from debt_notification_schedule
             where debt_id = :debtId
             order by sequence_number asc, channel asc
-            """, new MapSqlParameterSource("debtId", debtId), (rs, rowNum) ->
-            new NotificationScheduleRecord(
-                rs.getInt("sequence_number"),
-                rs.getObject("scheduled_date", java.time.LocalDate.class),
-                rs.getString("channel"),
-                rs.getString("status")));
+            """, new MapSqlParameterSource("debtId", debtId), (rs, rowNum) -> toNotificationScheduleRecord(rs));
     }
 
     public List<NotificationDispatchRecord> findDueNotificationDispatches(LocalDate today, int limit) {
@@ -261,28 +257,86 @@ public class DebtClaimRepository {
             """, new MapSqlParameterSource("debtId", debtId), (rs, rowNum) -> toNotificationDispatchRecord(rs));
     }
 
-    public void markNotificationSchedulesSent(List<UUID> scheduleIds) {
-        if (scheduleIds.isEmpty()) {
-            return;
-        }
-
+    public void markNotificationScheduleSent(UUID scheduleId, String provider, String providerMessageId) {
         jdbcTemplate.update("""
             update debt_notification_schedule
-            set status = 'SENT', updated_at = now()
-            where id in (:scheduleIds)
-            """, new MapSqlParameterSource("scheduleIds", scheduleIds));
+            set status = 'SENT',
+                provider = :provider,
+                provider_message_id = :providerMessageId,
+                sent_at = now(),
+                last_error_message = null,
+                updated_at = now()
+            where id = :scheduleId
+            """, new MapSqlParameterSource()
+            .addValue("scheduleId", scheduleId)
+            .addValue("provider", provider)
+            .addValue("providerMessageId", providerMessageId));
     }
 
-    public void markNotificationSchedulesFailed(List<UUID> scheduleIds) {
-        if (scheduleIds.isEmpty()) {
-            return;
-        }
-
+    public void markNotificationScheduleFailed(UUID scheduleId, String message) {
         jdbcTemplate.update("""
             update debt_notification_schedule
-            set status = 'FAILED_RETRYABLE', updated_at = now()
-            where id in (:scheduleIds)
-            """, new MapSqlParameterSource("scheduleIds", scheduleIds));
+            set status = 'FAILED_RETRYABLE',
+                last_error_message = :message,
+                updated_at = now()
+            where id = :scheduleId
+            """, new MapSqlParameterSource()
+            .addValue("scheduleId", scheduleId)
+            .addValue("message", message));
+    }
+
+    public void markNotificationScheduleSkipped(UUID scheduleId, String provider, String message) {
+        jdbcTemplate.update("""
+            update debt_notification_schedule
+            set status = 'SKIPPED',
+                provider = :provider,
+                last_error_message = :message,
+                updated_at = now()
+            where id = :scheduleId
+            """, new MapSqlParameterSource()
+            .addValue("scheduleId", scheduleId)
+            .addValue("provider", provider)
+            .addValue("message", message));
+    }
+
+    public boolean allNotificationSchedulesFinal(UUID debtId, int sequenceNumber) {
+        Long pendingCount = jdbcTemplate.queryForObject("""
+            select count(*)
+            from debt_notification_schedule
+            where debt_id = :debtId
+              and sequence_number = :sequenceNumber
+              and status not in ('SENT', 'SKIPPED')
+            """, new MapSqlParameterSource()
+            .addValue("debtId", debtId)
+            .addValue("sequenceNumber", sequenceNumber), Long.class);
+        return pendingCount != null && pendingCount == 0;
+    }
+
+    public boolean hasSentNotificationChannel(UUID debtId, int sequenceNumber) {
+        Long sentCount = jdbcTemplate.queryForObject("""
+            select count(*)
+            from debt_notification_schedule
+            where debt_id = :debtId
+              and sequence_number = :sequenceNumber
+              and status = 'SENT'
+            """, new MapSqlParameterSource()
+            .addValue("debtId", debtId)
+            .addValue("sequenceNumber", sequenceNumber), Long.class);
+        return sentCount != null && sentCount > 0;
+    }
+
+    public boolean hasSentBlockchainNotification(UUID debtId, int sequenceNumber) {
+        Long sentCount = jdbcTemplate.queryForObject("""
+            select count(*)
+            from blockchain_transactions
+            where debt_id = :debtId
+              and action = 'REGISTER_NOTIFICATION'
+              and notification_sequence_number = :sequenceNumber
+              and status = 'SENT'
+            """, new MapSqlParameterSource()
+            .addValue("debtId", debtId)
+            .addValue("sequenceNumber", sequenceNumber), Long.class);
+        return sentCount != null && sentCount > 0;
     }
 
     public List<BlockchainTransactionRecord> findBlockchainTransactionsByDebtId(UUID debtId) {
@@ -548,6 +602,18 @@ public class DebtClaimRepository {
             rs.getString("channel"),
             rs.getString("debtor_email"),
             rs.getString("debtor_phone"));
+    }
+
+    private NotificationScheduleRecord toNotificationScheduleRecord(ResultSet rs) throws SQLException {
+        return new NotificationScheduleRecord(
+            rs.getInt("sequence_number"),
+            rs.getObject("scheduled_date", java.time.LocalDate.class),
+            rs.getString("channel"),
+            rs.getString("status"),
+            rs.getString("provider"),
+            rs.getString("provider_message_id"),
+            rs.getObject("sent_at", OffsetDateTime.class),
+            rs.getString("last_error_message"));
     }
 
     private String writeJson(Object value) {

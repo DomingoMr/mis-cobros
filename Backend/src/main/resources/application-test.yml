@@ -6,3 +6,12 @@ spring:
     driver-class-name: org.h2.Driver
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
+
+miscobros:
+  notifications:
+    delivery:
+      provider: mock
+      portal-base-url: http://localhost:5173
+      enabled-channels: EMAIL
+      email-enabled: true
+      sms-enabled: false
