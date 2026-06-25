@@ -7,10 +7,16 @@ public record BlockchainProperties(
     boolean enabled,
     long chainId,
     String rpcUrl,
-    String debtRegistryAddress,
+    String registryAddress,
     String relayerFromAddress,
     String relayerPrivateKey,
-    long gasLimit
+    long gasLimit,
+    String explorerUrl
 ) {
+    public String transactionExplorerUrl(String txHash) {
+        if (txHash == null || txHash.isBlank() || explorerUrl == null || explorerUrl.isBlank()) {
+            return null;
+        }
+        return explorerUrl.stripTrailing().replaceAll("/$", "") + "/tx/" + txHash;
+    }
 }
-

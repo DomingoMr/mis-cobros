@@ -1,10 +1,10 @@
 spring:
   application:
-    name: miscobros-backend
+    name: mcfintech-notificaciones-backend
   config:
     import: optional:file:.env[.properties]
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/miscobros}
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/mcfintech_notificaciones}
     username: ${DATABASE_USERNAME:miscobros}
     password: ${DATABASE_PASSWORD:miscobros_dev_password}
   flyway:
@@ -33,10 +33,11 @@ miscobros:
     enabled: ${BLOCKCHAIN_ENABLED:false}
     chain-id: ${BLOCKCHAIN_CHAIN_ID:${POLYGON_CHAIN_ID:80002}}
     rpc-url: ${BLOCKCHAIN_RPC_URL:${POLYGON_RPC_URL:}}
-    debt-registry-address: ${BLOCKCHAIN_DEBT_REGISTRY_ADDRESS:${DEBT_REGISTRY_ADDRESS:}}
+    registry-address: ${BLOCKCHAIN_NOTIFICATION_REGISTRY_ADDRESS:${BLOCKCHAIN_DEBT_REGISTRY_ADDRESS:${DEBT_REGISTRY_ADDRESS:}}}
     relayer-from-address: ${BLOCKCHAIN_RELAYER_FROM_ADDRESS:${RELAYER_FROM_ADDRESS:}}
     relayer-private-key: ${BLOCKCHAIN_RELAYER_PRIVATE_KEY:${RELAYER_PRIVATE_KEY:}}
     gas-limit: ${BLOCKCHAIN_GAS_LIMIT:${POLYGON_GAS_LIMIT:250000}}
+    explorer-url: ${BLOCKCHAIN_EXPLORER_URL:}
   notifications:
     delivery:
       provider: ${NOTIFICATION_PROVIDER:mock}
@@ -50,7 +51,7 @@ miscobros:
       secret-access-key: ${AWS_SECRET_ACCESS_KEY:}
       ses:
         from-email: ${AWS_SES_FROM_EMAIL:noreplay@mcnotifica.com}
-        from-name: ${AWS_SES_FROM_NAME:MisCobros}
+        from-name: "${AWS_SES_FROM_NAME:MC Fintech Notificaciones}"
         reply-to-email: ${AWS_SES_REPLY_TO_EMAIL:}
     twilio:
       account-sid: ${TWILIO_ACCOUNT_SID:}

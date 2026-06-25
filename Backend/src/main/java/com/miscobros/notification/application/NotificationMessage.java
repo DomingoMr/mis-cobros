@@ -4,12 +4,16 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 public record NotificationMessage(
-    UUID debtId,
+    UUID caseFileId,
     UUID scheduleId,
     int sequenceNumber,
     LocalDate scheduledDate,
     NotificationChannel channel,
-    String debtorEmail,
-    String debtorPhone
+    String recipientEmail,
+    String recipientPhone,
+    String caseNumber,
+    String subject,
+    String senderEmail,
+    String senderPhone
 ) {
 }

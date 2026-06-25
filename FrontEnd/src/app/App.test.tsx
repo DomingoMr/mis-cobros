@@ -1,25 +1,29 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "./App";
 
 describe("App", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
   beforeEach(() => {
     window.history.pushState({}, "", "/");
   });
 
-  it("renders the debt claims home page", () => {
+  it("renders the case files home page", () => {
     render(<App />);
 
-    expect(screen.getByRole("heading", { name: /reclamaciones de deuda/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /crear nueva reclamación/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /expedientes y notificaciones/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /nuevo expediente/i })).toBeInTheDocument();
   });
 
-  it("renders the claim detail route placeholder", () => {
-    window.history.pushState({}, "", "/reclamaciones/claim-123");
+  it("renders the case file detail route placeholder", () => {
+    window.history.pushState({}, "", "/expedientes/case-file-123");
 
     render(<App />);
 
-    expect(screen.getByText(/cargando reclamación/i)).toBeInTheDocument();
+    expect(screen.getByText(/cargando expediente/i)).toBeInTheDocument();
   });
 });

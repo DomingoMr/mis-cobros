@@ -14,7 +14,7 @@ class MockNotificationSender implements NotificationSender {
     public NotificationSendResult send(NotificationMessage message) {
         String messageId = "mock-%s-%s-%d".formatted(
             message.channel().name().toLowerCase(Locale.ROOT),
-            message.debtId(),
+            message.caseFileId(),
             message.sequenceNumber());
         return new NotificationSendResult("MOCK", messageId);
     }

@@ -1,15 +1,26 @@
-# MisCobros Backend
+# MC Fintech Notificaciones Backend
 
-Backend Spring Boot para API, persistencia, integraciones blockchain, workers e indexacion.
-
-Este scaffold no implementa funcionalidad de negocio todavia. Solo deja preparado el entorno
-base siguiendo `docs/ARQUITECTURA_APLICACION.md` y `docs/GUIA_DESARROLLO_IA.md`.
+Backend Spring Boot para expedientes, comunicaciones, calendario de avisos, notificaciones SES/Twilio,
+PDF de evidencia y envio de transacciones a blockchain.
 
 ## Requisitos
 
 - Java 21 o superior.
 - Maven 3.9 o superior.
-- PostgreSQL local desde `infra/docker-compose.yml`, expuesto en `localhost:5433`.
+- PostgreSQL local desde `infra/docker-compose.yml`, expuesto en `localhost:5433` con la base
+  `mcfintech_notificaciones`.
+
+## API principal
+
+- `GET /api/v1/case-files`
+- `POST /api/v1/case-files`
+- `GET /api/v1/case-files/{id}`
+- `POST /api/v1/case-files/{id}/pause`
+- `POST /api/v1/case-files/{id}/resume`
+- `POST /api/v1/case-files/{id}/cancel`
+- `POST /api/v1/case-files/{id}/close`
+- `POST /api/v1/case-files/{id}/notifications/simulate-next`
+- `GET /api/v1/case-files/{id}/evidence.pdf`
 
 ## Comandos
 
@@ -19,15 +30,21 @@ mvn test
 mvn verify
 ```
 
+Si ya tienes un contenedor PostgreSQL de la rama anterior, crea una base separada antes de arrancar:
+
+```bash
+docker exec miscobros-postgres createdb -U miscobros mcfintech_notificaciones
+```
+
 Para arrancar contra una red Hardhat local, primero levanta el nodo y despliega el contrato desde
-`Blockchain/`. Si el nodo Hardhat esta recien arrancado y `DebtRegistry` es el primer contrato
-desplegado, el perfil `hardhat` ya trae la configuracion completa:
+`Blockchain/`. Si el nodo Hardhat esta recien arrancado y `NotificationEvidenceRegistry` es el
+primer contrato desplegado, el perfil `hardhat` ya trae la configuracion completa:
 
 ```text
 BLOCKCHAIN_ENABLED=true
 BLOCKCHAIN_CHAIN_ID=31337
 BLOCKCHAIN_RPC_URL=http://127.0.0.1:8545
-BLOCKCHAIN_DEBT_REGISTRY_ADDRESS=0x5FbDB2315678afecb367f032d93F642f64180aa3
+BLOCKCHAIN_NOTIFICATION_REGISTRY_ADDRESS=0x5FbDB2315678afecb367f032d93F642f64180aa3
 ```
 
 Ejemplo:
@@ -36,8 +53,10 @@ Ejemplo:
 SPRING_PROFILES_ACTIVE=local,hardhat mvn spring-boot:run
 ```
 
-Si despliegas otro contrato antes o cambias la direccion local, sobrescribe solo
-`BLOCKCHAIN_DEBT_REGISTRY_ADDRESS` desde el IDE o la terminal.
+Si despliegas otro contrato antes o cambia la direccion local, sobrescribe
+`BLOCKCHAIN_NOTIFICATION_REGISTRY_ADDRESS` desde el IDE o la terminal. El backend mantiene fallback a
+`BLOCKCHAIN_DEBT_REGISTRY_ADDRESS` y `DEBT_REGISTRY_ADDRESS` para compatibilidad con entornos
+antiguos.
 
 ## Perfiles
 
@@ -47,7 +66,7 @@ Si despliegas otro contrato antes o cambias la direccion local, sobrescribe solo
 
 ## Notificaciones por email y SMS
 
-El backend mantiene dos modos de envio:
+El backend mantiene los mismos proveedores y secrets del MVP anterior:
 
 - `mock`: modo por defecto. No llama a proveedores externos y guarda identificadores simulados.
 - `aws`: envia emails con Amazon SES y SMS con Twilio.
@@ -63,7 +82,7 @@ AWS_REGION=eu-north-1
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 AWS_SES_FROM_EMAIL=noreplay@mcnotifica.com
-AWS_SES_FROM_NAME=MisCobros
+AWS_SES_FROM_NAME="MC Fintech Notificaciones"
 AWS_SES_REPLY_TO_EMAIL=
 TWILIO_ACCOUNT_SID=
 TWILIO_AUTH_TOKEN=
@@ -112,29 +131,14 @@ como `SKIPPED` y no bloqueara el registro del aviso ni la transaccion blockchain
 Cuando Twilio este listo, cambia a `NOTIFICATION_ENABLED_CHANNELS=EMAIL,SMS` y
 `NOTIFICATION_SMS_ENABLED=true`.
 
-Al arrancar con `NOTIFICATION_PROVIDER=aws`, la consola debe mostrar la configuracion de clientes
-AWS sin imprimir secretos:
-
-```text
-Configuring Amazon SES client region=eu-north-1 fromEmail=noreplay@mcnotifica.com credentialsSource=static-properties
-```
-
-Al enviar un aviso, la consola debe mostrar el proveedor y el `providerMessageId`. Si SES o Twilio
-rechazan el envio, se registrara el motivo real devuelto por el proveedor.
-
-Los emails y SMS no incluyen datos sensibles de la deuda. Solo comunican que hay una
-comunicacion pendiente y remiten al canal seguro de consulta.
-
-La guia paso a paso para crear la cuenta, verificar el dominio y sacar SES del sandbox esta en
-`docs/CONFIGURACION_AWS_NOTIFICACIONES.md`.
+Los emails y SMS no incluyen datos sensibles del expediente. Solo comunican que hay una comunicacion
+administrativa pendiente y remiten al canal seguro de consulta.
 
 ## Variables
 
 Puedes copiar `.env.example` a `.env` si necesitas sobrescribir valores concretos, pero para el
 flujo local normal basta con el perfil `local,hardhat`.
-Al arrancar desde la carpeta `Backend`, Spring importa automaticamente `Backend/.env`, por lo que
-no hace falta exportar manualmente las variables de negocio con `source .env`. Sigue indicando el
-perfil de ejecucion en el comando o en la run configuration del IDE, por ejemplo
-`SPRING_PROFILES_ACTIVE=local,hardhat mvn spring-boot:run`. Si ejecutas el backend desde otra
-carpeta o desde el IDE, revisa que el directorio de trabajo sea `Backend` o configura las variables
-en la run configuration.
+Al arrancar desde la carpeta `Backend`, Spring importa automaticamente `Backend/.env`, por lo que no
+hace falta exportar manualmente las variables de negocio con `source .env`. Sigue indicando el perfil
+de ejecucion en el comando o en la run configuration del IDE, por ejemplo
+`SPRING_PROFILES_ACTIVE=local,hardhat mvn spring-boot:run`.

@@ -5,7 +5,7 @@ services:
     image: postgres:18
     container_name: miscobros-postgres
     environment:
-      POSTGRES_DB: miscobros
+      POSTGRES_DB: mcfintech_notificaciones
       POSTGRES_USER: miscobros
       POSTGRES_PASSWORD: miscobros_dev_password
       TZ: Europe/Madrid
@@ -15,7 +15,7 @@ services:
       - postgres18-data:/var/lib/postgresql
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U miscobros -d miscobros"]
+      test: ["CMD-SHELL", "pg_isready -U miscobros -d mcfintech_notificaciones"]
       interval: 10s
       timeout: 5s
       retries: 5

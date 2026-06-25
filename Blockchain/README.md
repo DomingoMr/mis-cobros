@@ -1,7 +1,8 @@
-# Debt Registry Blockchain
+# Notification Evidence Registry Blockchain
 
-Smart-contract project for a commercial debt registry on Polygon. The on-chain layer stores only
-opaque debt IDs and salted commitments; all personal data and debt documents must remain off-chain.
+Smart-contract project for verifiable notification evidence on Polygon. The on-chain layer stores
+only opaque case-file record IDs, salted commitments and notification timestamps; personal data,
+documents and communication content remain off-chain.
 
 ## Stack
 
@@ -16,46 +17,49 @@ opaque debt IDs and salted commitments; all personal data and debt documents mus
 
 ## Contract
 
-Main contract: [contracts/DebtRegistry.sol](/Users/domingo/Desktop/MisCobros/Blockchain/contracts/DebtRegistry.sol)
+Main contract: [contracts/NotificationEvidenceRegistry.sol](/Users/domingo/Desktop/MisCobros/Blockchain/contracts/NotificationEvidenceRegistry.sol)
 
 The registry stores:
 
 ```solidity
-struct Debt {
+struct CaseFile {
   bytes32 commitment;
-  DebtStatus status;
+  RecordStatus status;
   uint64 version;
+  uint64 notificationCount;
   uint64 createdAt;
   uint64 updatedAt;
-  uint64 notificationCount;
 }
 ```
 
 Lifecycle:
 
-- `createDebt(bytes32 debtId, bytes32 commitment)`
-- `updateDebt(bytes32 debtId, bytes32 newCommitment)`
-- `closeDebt(bytes32 debtId, bytes32 closingCommitment)`
-- `cancelDebt(bytes32 debtId, bytes32 cancellationCommitment)`
-- `registerNotification(bytes32 debtId)`
-- `getDebt(bytes32 debtId)`
-- `getNotificationTimestamp(bytes32 debtId, uint64 notificationId)`
+- `createCaseFile(bytes32 recordId, bytes32 commitment)`
+- `updateCaseFile(bytes32 recordId, bytes32 newCommitment)`
+- `closeCaseFile(bytes32 recordId, bytes32 closingCommitment)`
+- `cancelCaseFile(bytes32 recordId, bytes32 cancellationCommitment)`
+- `registerNotification(bytes32 recordId)`
+- `getCaseFile(bytes32 recordId)`
+- `getNotificationTimestamp(bytes32 recordId, uint64 notificationId)`
 - `pause()`
 - `unpause()`
 
-Every write emits a lifecycle event with `debtId`, `version`, `commitment`, and `operator`.
+Every lifecycle write emits an event with `recordId`, `version`, `commitment`, and `operator`.
+Every notification write emits `NotificationRegistered(recordId, notificationId, timestamp,
+operator)`.
 
 ## Privacy model
 
-Never publish personal data or low-entropy identifiers on-chain. The backend should convert the UUID
-or business identifier to `bytes32` and compute commitments off-chain with strong random salt,
-nonce, or keyed material. Keep the commitment algorithm versioned in backend code so future
-migrations can be audited.
+Never publish personal data or low-entropy identifiers on-chain. The backend converts the case-file
+UUID to an opaque `bytes32` record ID and computes commitments off-chain with salt/key/nonce
+material. Keep the commitment algorithm versioned in backend code so future migrations can be
+audited.
 
 ## Roles
 
 - `DEFAULT_ADMIN_ROLE`: role administration.
-- `OPERATOR_ROLE`: debt lifecycle writes, intended for backend or relayer signer accounts.
+- `OPERATOR_ROLE`: case-file lifecycle and notification writes, intended for backend or relayer
+  signer accounts.
 - `PAUSER_ROLE`: incident pause/unpause.
 
 Use a multisig for production administration.
@@ -95,7 +99,7 @@ npm run deploy:local
 
 The deploy script prints the `BLOCKCHAIN_*` variables that the backend needs. Keep the Hardhat node
 running while the backend uses it; if the node restarts, redeploy the contract and update
-`BLOCKCHAIN_DEBT_REGISTRY_ADDRESS`.
+`BLOCKCHAIN_NOTIFICATION_REGISTRY_ADDRESS`.
 
 Polygon Amoy:
 

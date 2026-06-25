@@ -40,7 +40,7 @@ key printed by `npm run node:local`:
 BLOCKCHAIN_ENABLED=true
 BLOCKCHAIN_CHAIN_ID=31337
 BLOCKCHAIN_RPC_URL=http://127.0.0.1:8545
-BLOCKCHAIN_DEBT_REGISTRY_ADDRESS=0x...
+BLOCKCHAIN_NOTIFICATION_REGISTRY_ADDRESS=0x...
 BLOCKCHAIN_RELAYER_FROM_ADDRESS=0x...
 BLOCKCHAIN_RELAYER_PRIVATE_KEY=<hardhat-account-private-key>
 BLOCKCHAIN_GAS_LIMIT=250000
@@ -54,7 +54,7 @@ simplest local setup.
 `LOCAL_ADMIN_ADDRESS` only if you intentionally want another local admin/operator account.
 
 Hardhat keeps the chain in memory. If the node process is restarted, deploy again and update
-`BLOCKCHAIN_DEBT_REGISTRY_ADDRESS` before starting the backend.
+`BLOCKCHAIN_NOTIFICATION_REGISTRY_ADDRESS` before starting the backend.
 
 ## Amoy
 
@@ -90,7 +90,7 @@ npm run deploy:mainnet
 Verify:
 
 ```bash
-DEBT_REGISTRY_ADDRESS=0x... ADMIN_ADDRESS=0x... npm run verify:mainnet
+NOTIFICATION_REGISTRY_ADDRESS=0x... ADMIN_ADDRESS=0x... npm run verify:mainnet
 ```
 
 ## Post-deployment role setup

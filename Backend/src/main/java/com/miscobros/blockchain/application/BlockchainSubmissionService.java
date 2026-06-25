@@ -1,21 +1,21 @@
 package com.miscobros.blockchain.application;
 
 import com.miscobros.blockchain.config.BlockchainProperties;
-import com.miscobros.debt.application.DebtQueryService;
-import com.miscobros.debt.persistence.DebtClaimRepository;
+import com.miscobros.casefile.application.CaseFileQueryService;
+import com.miscobros.casefile.persistence.CaseFileRepository;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
 public class BlockchainSubmissionService {
-    private final DebtClaimRepository repository;
-    private final DebtRegistryBlockchainClient blockchainClient;
+    private final CaseFileRepository repository;
+    private final NotificationEvidenceBlockchainClient blockchainClient;
     private final BlockchainProperties properties;
 
     BlockchainSubmissionService(
-        DebtClaimRepository repository,
-        DebtRegistryBlockchainClient blockchainClient,
+        CaseFileRepository repository,
+        NotificationEvidenceBlockchainClient blockchainClient,
         BlockchainProperties properties
     ) {
         this.repository = repository;
@@ -23,32 +23,32 @@ public class BlockchainSubmissionService {
         this.properties = properties;
     }
 
-    public void submitCreateDebtIfConfigured(UUID debtId) {
-        repository.findPendingBlockchainDebt(debtId).ifPresent(pendingDebt -> {
+    public void submitCreateCaseFileIfConfigured(UUID caseFileId) {
+        repository.findPendingBlockchainCaseFile(caseFileId).ifPresent(pendingCaseFile -> {
             try {
-                blockchainClient.createDebt(pendingDebt.onchainDebtId(), pendingDebt.commitment())
+                blockchainClient.createCaseFile(pendingCaseFile.onchainRecordId(), pendingCaseFile.commitment())
                     .ifPresent(txHash -> repository.markBlockchainSent(
-                        debtId,
+                        caseFileId,
                         properties.chainId(),
-                        properties.debtRegistryAddress(),
+                        properties.registryAddress(),
                         properties.relayerFromAddress(),
                         txHash));
             } catch (RuntimeException exception) {
-                repository.markBlockchainFailed(debtId, "Blockchain transaction failed");
+                repository.markBlockchainFailed(caseFileId, "Blockchain transaction failed");
             }
         });
     }
 
-    public Optional<String> submitCloseDebtIfConfigured(UUID debtId) {
-        return submitLifecycleDebtIfConfigured(debtId, "CLOSE_DEBT", blockchainClient::closeDebt);
+    public Optional<String> submitCloseCaseFileIfConfigured(UUID caseFileId) {
+        return submitLifecycleCaseFileIfConfigured(caseFileId, "CLOSE_CASE_FILE", blockchainClient::closeCaseFile);
     }
 
-    public Optional<String> submitCancelDebtIfConfigured(UUID debtId) {
-        return submitLifecycleDebtIfConfigured(debtId, "CANCEL_DEBT", blockchainClient::cancelDebt);
+    public Optional<String> submitCancelCaseFileIfConfigured(UUID caseFileId) {
+        return submitLifecycleCaseFileIfConfigured(caseFileId, "CANCEL_CASE_FILE", blockchainClient::cancelCaseFile);
     }
 
     public Optional<String> submitNotificationIfConfigured(
-        UUID debtId,
+        UUID caseFileId,
         UUID notificationScheduleId,
         int notificationSequenceNumber
     ) {
@@ -56,22 +56,22 @@ public class BlockchainSubmissionService {
             return Optional.empty();
         }
 
-        var blockchainDebt = repository.findBlockchainDebtById(debtId)
-            .orElseThrow(DebtQueryService.DebtNotFoundException::new);
+        var blockchainCaseFile = repository.findBlockchainCaseFileById(caseFileId)
+            .orElseThrow(CaseFileQueryService.CaseFileNotFoundException::new);
         UUID transactionId = UUID.randomUUID();
         repository.insertBlockchainTransaction(
             transactionId,
-            debtId,
+            caseFileId,
             "REGISTER_NOTIFICATION",
             notificationScheduleId,
             notificationSequenceNumber);
 
         try {
-            Optional<String> transactionHash = blockchainClient.registerNotification(blockchainDebt.onchainDebtId());
+            Optional<String> transactionHash = blockchainClient.registerNotification(blockchainCaseFile.onchainRecordId());
             transactionHash.ifPresent(txHash -> repository.markBlockchainTransactionSent(
                 transactionId,
                 properties.chainId(),
-                properties.debtRegistryAddress(),
+                properties.registryAddress(),
                 properties.relayerFromAddress(),
                 txHash));
             return transactionHash;
@@ -83,28 +83,28 @@ public class BlockchainSubmissionService {
         }
     }
 
-    private Optional<String> submitLifecycleDebtIfConfigured(
-        UUID debtId,
+    private Optional<String> submitLifecycleCaseFileIfConfigured(
+        UUID caseFileId,
         String action,
-        DebtRegistryLifecycleOperation operation
+        NotificationEvidenceRegistryLifecycleOperation operation
     ) {
         if (!properties.enabled()) {
             return Optional.empty();
         }
 
-        var blockchainDebt = repository.findBlockchainDebtById(debtId)
-            .orElseThrow(DebtQueryService.DebtNotFoundException::new);
+        var blockchainCaseFile = repository.findBlockchainCaseFileById(caseFileId)
+            .orElseThrow(CaseFileQueryService.CaseFileNotFoundException::new);
         UUID transactionId = UUID.randomUUID();
-        repository.insertBlockchainTransaction(transactionId, debtId, action);
+        repository.insertBlockchainTransaction(transactionId, caseFileId, action);
 
         try {
             Optional<String> transactionHash = operation.submit(
-                blockchainDebt.onchainDebtId(),
-                blockchainDebt.commitment());
+                blockchainCaseFile.onchainRecordId(),
+                blockchainCaseFile.commitment());
             transactionHash.ifPresent(txHash -> repository.markBlockchainTransactionSent(
                 transactionId,
                 properties.chainId(),
-                properties.debtRegistryAddress(),
+                properties.registryAddress(),
                 properties.relayerFromAddress(),
                 txHash));
             return transactionHash;
@@ -115,8 +115,8 @@ public class BlockchainSubmissionService {
     }
 
     @FunctionalInterface
-    private interface DebtRegistryLifecycleOperation {
-        Optional<String> submit(String onchainDebtId, String commitment);
+    private interface NotificationEvidenceRegistryLifecycleOperation {
+        Optional<String> submit(String onchainRecordId, String commitment);
     }
 
     public static class BlockchainSubmissionException extends RuntimeException {

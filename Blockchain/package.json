@@ -1,8 +1,8 @@
 {
-  "name": "debt-registry-blockchain",
+  "name": "notification-evidence-registry-blockchain",
   "version": "0.1.0",
   "private": true,
-  "description": "Smart contracts for a Polygon debt commitment registry.",
+  "description": "Smart contracts for a Polygon notification evidence registry.",
   "license": "UNLICENSED",
   "scripts": {
     "build": "hardhat compile",
@@ -19,8 +19,8 @@
     "deploy:local": "hardhat run scripts/deploy/local.ts --network localhost",
     "deploy:amoy": "hardhat run scripts/deploy/amoy.ts --network polygonAmoy",
     "deploy:mainnet": "hardhat run scripts/deploy/mainnet.ts --network polygonMainnet",
-    "verify:amoy": "hardhat run scripts/verify/debt-registry.ts --network polygonAmoy",
-    "verify:mainnet": "hardhat run scripts/verify/debt-registry.ts --network polygonMainnet"
+    "verify:amoy": "hardhat run scripts/verify/notification-evidence-registry.ts --network polygonAmoy",
+    "verify:mainnet": "hardhat run scripts/verify/notification-evidence-registry.ts --network polygonMainnet"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",

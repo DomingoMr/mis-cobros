@@ -1,59 +1,63 @@
-# Debt Registry Architecture
+# Notification Evidence Registry Architecture
 
 ## Purpose
 
-`DebtRegistry` stores only opaque debt identifiers and salted commitments. Personal data, debt
-documents, debtor details, salts, and nonce material must stay off-chain in backend-controlled
-systems that satisfy the applicable Spanish and EU data-protection requirements.
+`NotificationEvidenceRegistry` stores only opaque case-file record identifiers, salted commitments
+and notification timestamps. Personal data, documents, recipient details, salts, and nonce material
+must stay off-chain in backend-controlled systems aligned with the applicable Spanish and EU
+data-protection requirements.
 
 ## Stored data
 
-Each debt is keyed by a `bytes32 debtId`, expected to be derived from a backend UUID. The stored
-`Debt` struct is:
+Each case file is keyed by a `bytes32 recordId`, derived from the backend UUID without exposing the
+plain identifier. The stored `CaseFile` struct is:
 
 ```solidity
-struct Debt {
+struct CaseFile {
   bytes32 commitment;
-  DebtStatus status;
+  RecordStatus status;
   uint64 version;
+  uint64 notificationCount;
   uint64 createdAt;
   uint64 updatedAt;
 }
 ```
 
-`commitment` should be computed off-chain from canonical debt data plus salt/key/nonce material.
-The exact commitment scheme should be versioned in backend code so future cryptographic migrations
-can be performed cleanly.
+`commitment` is computed off-chain from canonical case-file and communication data plus
+salt/key/nonce material. The exact commitment scheme should be versioned in backend code so future
+cryptographic migrations can be performed cleanly.
 
 ## Lifecycle
 
 Valid status transitions:
 
-- `None -> Active` through `createDebt`.
-- `Active -> Active` through `updateDebt`.
-- `Active -> Closed` through `closeDebt`.
-- `Active -> Cancelled` through `cancelDebt`.
+- `None -> Active` through `createCaseFile`.
+- `Active -> Active` through `updateCaseFile`.
+- `Active -> Closed` through `closeCaseFile`.
+- `Active -> Cancelled` through `cancelCaseFile`.
 
-Closed and cancelled debts are terminal on-chain states. Further changes should create a new
-business process off-chain instead of mutating the terminal record.
+Closed and cancelled records are terminal on-chain states. Further administrative activity should
+create a new off-chain business process instead of mutating the terminal record.
 
-Every lifecycle write increments `version` and emits a trace event containing the debt ID,
-version, commitment, and operator address.
+Every lifecycle write increments `version` and emits a trace event containing the record ID,
+version, commitment, and operator address. `registerNotification` increments `notificationCount`,
+stores the block timestamp for that notification sequence, and emits `NotificationRegistered`.
 
 ## Roles
 
 - `DEFAULT_ADMIN_ROLE`: grants and revokes roles.
-- `OPERATOR_ROLE`: creates, updates, closes, and cancels debts.
+- `OPERATOR_ROLE`: creates, updates, closes, cancels and registers notifications.
 - `PAUSER_ROLE`: pauses and unpauses write operations.
 
 For production, assign admin duties to a multisig. Grant `OPERATOR_ROLE` only to the backend or
-relayer signer accounts that are allowed to submit debt lifecycle transactions.
+relayer signer accounts allowed to submit evidence transactions.
 
 ## Privacy notes
 
-Do not put raw UUID strings, names, DNI/NIE, emails, phone numbers, invoice details, or un-salted
-hashes on-chain. Even when only hashes are stored, low-entropy data can be vulnerable to dictionary
-attacks. Use a canonicalized payload plus strong random salt/nonce material managed off-chain.
+Do not put raw UUID strings, names, DNI/NIE, emails, phone numbers, expediente numbers, document
+content, or un-salted hashes on-chain. Even when only hashes are stored, low-entropy data can be
+vulnerable to dictionary attacks. Use a canonicalized payload plus strong random salt/nonce material
+managed off-chain.
 
 ## Operational notes
 

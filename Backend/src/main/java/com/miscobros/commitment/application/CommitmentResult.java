@@ -1,7 +1,7 @@
 package com.miscobros.commitment.application;
 
 public record CommitmentResult(
-    String onchainDebtId,
+    String onchainRecordId,
     String commitment,
     String payloadDigest,
     byte[] salt,
@@ -10,4 +10,3 @@ public record CommitmentResult(
     int schemaVersion
 ) {
 }
-

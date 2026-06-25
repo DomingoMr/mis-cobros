@@ -1,7 +1,7 @@
-import { deployDebtRegistry } from "./deployDebtRegistry";
+import { deployNotificationEvidenceRegistry } from "./deployNotificationEvidenceRegistry";
 
 async function main() {
-  await deployDebtRegistry({
+  await deployNotificationEvidenceRegistry({
     admin: process.env.ADMIN_ADDRESS,
     verify: process.env.VERIFY === "true",
   });

@@ -1,8 +1,17 @@
-# MisCobros FrontEnd
+# MC Fintech Notificaciones FrontEnd
 
-Aplicacion React/Vite para MisCobros.
+Aplicacion React/Vite para crear expedientes notificables, consultar evidencias y operar el flujo
+demo de avisos.
 
-Este scaffold solo prepara el entorno base. No implementa todavia pantallas ni flujos de deuda.
+## Pantallas principales
+
+- `/`: bandeja de expedientes, metricas operativas y accesos a detalle.
+- `/expedientes/nuevo`: formulario de expediente, destinatario, unidad emisora, comunicacion,
+  vencimiento y consentimiento de evidencia.
+- `/expedientes/:caseFileId`: detalle, calendario de avisos, acciones de ciclo de vida, PDF y
+  transacciones blockchain.
+
+El logo de marca se referencia como `public/logo.png`.
 
 ## Requisitos
 
@@ -18,4 +27,3 @@ npm test
 npm run lint
 npm run build
 ```
-

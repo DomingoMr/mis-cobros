@@ -40,20 +40,20 @@ class ExternalNotificationSender implements NotificationSender {
 
     private NotificationSendResult sendEmail(NotificationMessage message) {
         validateRequired(properties.aws().ses().fromEmail(), "AWS_SES_FROM_EMAIL");
-        validateRequired(message.debtorEmail(), "debtorEmail");
+        validateRequired(message.recipientEmail(), "recipientEmail");
 
         try {
             var response = sesV2Client.sendEmail(SendEmailRequest.builder()
                     .fromEmailAddress(fromAddress())
                     .destination(Destination.builder()
-                            .toAddresses(message.debtorEmail())
+                            .toAddresses(message.recipientEmail())
                             .build())
                     .replyToAddresses(replyToAddresses())
                     .content(EmailContent.builder()
                             .simple(Message.builder()
                                     .subject(Content.builder()
                                             .charset(UTF_8)
-                                            .data("Aviso de reclamacion pendiente - MisCobros")
+                                            .data("Comunicacion administrativa pendiente - MC Fintech Notificaciones")
                                             .build())
                                     .body(Body.builder()
                                             .text(Content.builder()
@@ -74,7 +74,7 @@ class ExternalNotificationSender implements NotificationSender {
         validateRequired(properties.twilio().accountSid(), "TWILIO_ACCOUNT_SID");
         validateRequired(properties.twilio().authToken(), "TWILIO_AUTH_TOKEN");
         validateTwilioSidPrefixes();
-        validateRequired(message.debtorPhone(), "debtorPhone");
+        validateRequired(message.recipientPhone(), "recipientPhone");
 
         try {
             Twilio.init(properties.twilio().accountSid(), properties.twilio().authToken());
@@ -86,7 +86,7 @@ class ExternalNotificationSender implements NotificationSender {
     }
 
     private com.twilio.rest.api.v2010.account.MessageCreator createTwilioMessage(NotificationMessage message) {
-        PhoneNumber to = new PhoneNumber(toE164PhoneNumber(message.debtorPhone()));
+        PhoneNumber to = new PhoneNumber(toE164PhoneNumber(message.recipientPhone()));
         String messagingServiceSid = properties.twilio().messagingServiceSid();
         if (hasText(messagingServiceSid)) {
             return com.twilio.rest.api.v2010.account.Message.creator(to, messagingServiceSid, smsBody(message));
@@ -103,23 +103,27 @@ class ExternalNotificationSender implements NotificationSender {
         return """
                 Hola,
 
-                Tiene una comunicacion pendiente relacionada con una reclamacion gestionada en MisCobros.
+                Tiene una comunicacion administrativa pendiente registrada por MC Fintech Notificaciones.
 
-                Por seguridad y proteccion de datos, este aviso no incluye datos economicos ni informacion sensible.
-                Acceda a la plataforma o contacte con el acreedor para consultar la informacion completa.
+                Por seguridad y proteccion de datos, este aviso no incluye informacion sensible del expediente.
+                Acceda al canal indicado por la administracion emisora para consultar la informacion completa.
 
+                Expediente: %s
+                Asunto: %s
 
-                Referencia interna de aviso: %s
+                Referencia interna de aviso: %d
                 Fecha programada del aviso: %s
 
-                MisCobros
-                """.formatted(properties.delivery().portalBaseUrl(), message.sequenceNumber(), message.scheduledDate());
+                MC Fintech Notificaciones
+                """.formatted(message.caseNumber(), message.subject(), message.sequenceNumber(), message.scheduledDate());
     }
 
     private String smsBody(NotificationMessage message) {
-        return "MisCobros: tiene una comunicacion pendiente sobre una reclamacion. "
-                + "Aviso " + message.sequenceNumber() + ". "
-                + "Revise su correo electronico o contacte con el acreedor.";
+        return "MC Fintech Notificaciones: comunicacion administrativa pendiente del expediente "
+                + message.caseNumber()
+                + ". Aviso "
+                + message.sequenceNumber()
+                + ". Revise su correo electronico o contacte con la unidad emisora.";
     }
 
     private String fromAddress() {

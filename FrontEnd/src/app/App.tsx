@@ -1,9 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Scale } from "lucide-react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { DebtClaimDetailPage } from "../debts/DebtClaimDetailPage";
-import { DebtClaimsHomePage } from "../debts/DebtClaimsHomePage";
-import { NewDebtClaimPage } from "../debts/NewDebtClaimPage";
+import { CaseFileDetailPage } from "../case-files/CaseFileDetailPage";
+import { CaseFilesHomePage } from "../case-files/CaseFilesHomePage";
+import { NewCaseFilePage } from "../case-files/NewCaseFilePage";
 
 const queryClient = new QueryClient();
 
@@ -14,10 +13,8 @@ export function App() {
         <div className="app-frame">
           <header className="topbar">
             <div className="brand">
-              <span className="brand-mark" aria-hidden="true">
-                <Scale size={26} />
-              </span>
-              <span>MisCobros</span>
+              <img className="brand-logo" src="/logo.png" alt="MC Fintech" />
+              <span>Notificaciones</span>
             </div>
             <div className="user-menu">
               <span className="avatar">A</span>
@@ -28,9 +25,9 @@ export function App() {
             </div>
           </header>
           <Routes>
-            <Route path="/" element={<DebtClaimsHomePage />} />
-            <Route path="/reclamaciones/nueva" element={<NewDebtClaimPage />} />
-            <Route path="/reclamaciones/:debtId" element={<DebtClaimDetailPage />} />
+            <Route path="/" element={<CaseFilesHomePage />} />
+            <Route path="/expedientes/nuevo" element={<NewCaseFilePage />} />
+            <Route path="/expedientes/:caseFileId" element={<CaseFileDetailPage />} />
           </Routes>
         </div>
       </BrowserRouter>
