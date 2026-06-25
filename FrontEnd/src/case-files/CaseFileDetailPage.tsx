@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -32,6 +33,8 @@ import { NotificationCalendar } from "./NotificationCalendar";
 
 export function CaseFileDetailPage() {
   const { caseFileId } = useParams();
+  const [lastNotificationTx, setLastNotificationTx] = useState<{ hash: string; url: string | null } | null>(null);
+  const notificationTimeoutRef = useRef<number>();
   const queryClient = useQueryClient();
   const {
     data: caseFile,
@@ -73,6 +76,24 @@ export function CaseFileDetailPage() {
     onSuccess: (updatedCaseFile) => {
       queryClient.setQueryData(["case-file", updatedCaseFile.id], updatedCaseFile);
       void queryClient.invalidateQueries({ queryKey: ["case-files"] });
+
+      const notificationTx = [...updatedCaseFile.blockchainTransactions]
+        .filter((t) => t.action === "REGISTER_NOTIFICATION")
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
+
+      if (notificationTx && notificationTx.transactionHash) {
+        setLastNotificationTx({
+          hash: notificationTx.transactionHash,
+          url: notificationTx.transactionExplorerUrl,
+        });
+
+        if (notificationTimeoutRef.current) {
+          window.clearTimeout(notificationTimeoutRef.current);
+        }
+        notificationTimeoutRef.current = window.setTimeout(() => {
+          setLastNotificationTx(null);
+        }, 10000);
+      }
     },
   });
 
@@ -209,6 +230,24 @@ export function CaseFileDetailPage() {
                         )}
                         {notificationMutation.isPending ? "Enviando notificación..." : "Enviar notificación ahora"}
                       </button>
+                    ) : null}
+                    {lastNotificationTx ? (
+                      <div className="transaction-status-card completed" role="status" style={{ minWidth: "auto", padding: "8px 12px" }}>
+                        <div className="transaction-status-heading">
+                          <SquareCheckBig aria-hidden="true" />
+                          <strong>Aviso registrado</strong>
+                        </div>
+                        <p style={{ marginTop: 4 }}>
+                          Tx:{" "}
+                          {lastNotificationTx.url ? (
+                            <a href={lastNotificationTx.url} target="_blank" rel="noopener noreferrer" className="tx-explorer-link">
+                              {lastNotificationTx.hash.slice(0, 16)}…
+                            </a>
+                          ) : (
+                            <code>{lastNotificationTx.hash}</code>
+                          )}
+                        </p>
+                      </div>
                     ) : null}
                     {isFinalized(caseFile.status) ? <FinalizedLifecycleNotice caseFile={caseFile} /> : null}
                   </>
@@ -418,7 +457,22 @@ function FinalizedLifecycleNotice({ caseFile }: { caseFile: CaseFileDetail }) {
         <strong>Expediente {actionLabel} en blockchain</strong>
       </div>
       <p>Hash de la transacción</p>
-      <code>{transaction?.transactionHash ?? "Pendiente de registrar"}</code>
+      {transaction?.transactionHash ? (
+        transaction.transactionExplorerUrl ? (
+          <a
+            href={transaction.transactionExplorerUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tx-explorer-link"
+          >
+            {transaction.transactionHash}
+          </a>
+        ) : (
+          <code>{transaction.transactionHash}</code>
+        )
+      ) : (
+        <code>Pendiente de registrar</code>
+      )}
     </div>
   );
 }
