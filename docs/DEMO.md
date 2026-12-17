@@ -101,6 +101,10 @@ Los comandos siguientes se ejecutan en otra terminal desde la raíz del reposito
 la demo anterior. La [plantilla](../examples/create-case-file.template.json) contiene datos sintéticos
 y una fecha a sustituir; prepararla para la fecha actual:
 
+Esta plantilla está diseñada para la API. Sus valores `TEST-LOCAL` y `+34000000000` no pasan
+las reglas españolas de identificación y teléfono del formulario web. La diferencia entre
+validación de interfaz y de API está explicada en el [manual de seguridad y frontend](manual/05_IDENTIDAD_SEGURIDAD_Y_FRONTEND.md).
+
 ```bash
 mkdir -p .local-validation
 python3 - <<'PY'
