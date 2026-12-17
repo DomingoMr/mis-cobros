@@ -4,6 +4,9 @@ Use Java 21, Maven 3.9+ and the Node 22 version in `.nvmrc`. The repository is a
 application with a Java backend, an EVM contract and a React frontend. Technical references
 and the interactive demo are currently written in Spanish.
 
+The [technical handbook](docs/MANUAL_TECNICO.md) explains the implementation, failure windows and
+trade-offs. Its [study guide](docs/GUIA_ESTUDIO_ENTREVISTAS.md) includes worked questions and exercises.
+
 ## Find the relevant layer
 
 | Directory | Responsibility |

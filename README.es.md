@@ -58,7 +58,7 @@ servidor de login. Los estados de proveedor y blockchain se persisten de forma i
 | Capa | Tecnologías |
 | --- | --- |
 | Backend | Java 21, Spring Boot 4, Web3j, Spring Security, JUnit |
-| Persistencia | PostgreSQL 18, Flyway V1–V7, JPA/JDBC |
+| Persistencia | PostgreSQL 18, Flyway V1–V7, Spring JDBC |
 | Contrato | Solidity 0.8.24, OpenZeppelin 5, Hardhat, TypeScript |
 | Aplicación web | React 19, TypeScript, Vite, TanStack Query, OIDC/PKCE |
 | Verificación | GitHub Actions en Ubuntu, H2/PostgreSQL, Vitest, cobertura y recorridos HTTP |
@@ -113,6 +113,10 @@ no métricas de rendimiento ni de uso en producción. Los artefactos incluyen JU
 diagnósticos. [Alcance y avisos de dependencias](docs/CI.md#validación-y-límites).
 
 ## Explorar el código
+
+El [manual técnico](docs/MANUAL_TECNICO.md) sigue la implementación desde el dominio y SQL hasta
+la recuperación de envíos, transacciones EVM, identidad y pruebas. Incluye decisiones, costes,
+referencias al código, ejemplos resueltos y una [guía de estudio y entrevistas](docs/GUIA_ESTUDIO_ENTREVISTAS.md).
 
 | Punto de entrada | Contenido |
 | --- | --- |

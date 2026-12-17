@@ -29,6 +29,10 @@ Los envíos al proveedor y la difusión blockchain se realizan fuera de las
 transacciones de base de datos. El frontend consume la API; el firmante blockchain
 permanece en el backend y no requiere una wallet del usuario.
 
+La reserva de nonce es un matiz importante: la preparación consulta el RPC mientras mantiene
+el bloqueo transaccional del relayer. La difusión sí ocurre tras persistir los bytes. El
+[manual técnico](MANUAL_TECNICO.md) desarrolla estas fronteras y sus costes con ejemplos.
+
 | Capa | Implementación | Responsabilidad |
 | --- | --- | --- |
 | Frontend | React 19, TypeScript, Vite, TanStack Query, `oidc-client-ts` | Alta, listado y detalle de expedientes, calendario, PDF, permisos de interfaz y acceso OIDC con PKCE. |

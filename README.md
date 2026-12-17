@@ -57,7 +57,7 @@ Provider and blockchain operations have independent persisted states.
 | Layer | Technologies |
 | --- | --- |
 | Backend | Java 21, Spring Boot 4, Web3j, Spring Security, JUnit |
-| Persistence | PostgreSQL 18, Flyway V1–V7, JPA/JDBC |
+| Persistence | PostgreSQL 18, Flyway V1–V7, Spring JDBC |
 | Contract | Solidity 0.8.24, OpenZeppelin 5, Hardhat, TypeScript |
 | Web application | React 19, TypeScript, Vite, TanStack Query, OIDC/PKCE |
 | Verification | GitHub Actions on Ubuntu, H2/PostgreSQL, Vitest, contract coverage, HTTP smoke checks |
@@ -112,6 +112,10 @@ not performance or production-usage figures. JUnit, coverage and integration dia
 as workflow artifacts. [Scope and dependency findings](docs/CI.md#validación-y-límites).
 
 ## Read the implementation
+
+The [technical handbook (Spanish)](docs/MANUAL_TECNICO.md) follows the implementation from domain
+and SQL through delivery recovery, EVM transactions, identity and tests. It includes trade-offs,
+code references, worked examples and a [study and interview guide](docs/GUIA_ESTUDIO_ENTREVISTAS.md).
 
 | Start here | Focus |
 | --- | --- |

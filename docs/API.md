@@ -193,6 +193,11 @@ admiten y generan un aviso con fecha de creación. El calendario tiene un máxim
 100 secuencias y usa intervalos de tres días de lunes a viernes, sin calendario de
 festivos. Los tamaños máximos de cada campo están declarados en el DTO enlazado.
 
+El formulario web aplica reglas adicionales para DNI/NIE/CIF, teléfono español y fechas no
+pasadas. No deben atribuirse automáticamente al DTO de la API. La plantilla HTTP usa datos
+sintéticos válidos para la API, no para el formulario. Esta diferencia de contrato se explica
+en el [manual](manual/05_IDENTIDAD_SEGURIDAD_Y_FRONTEND.md).
+
 El presupuesto por organización es 240 peticiones y 60 POST por minuto, configurables.
 Se mantiene en memoria de un proceso; no es un limitador distribuido. CORS permite
 por defecto `http://localhost:5173` y `http://127.0.0.1:5173`, métodos GET/POST/OPTIONS
