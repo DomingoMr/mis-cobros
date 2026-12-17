@@ -1,104 +1,148 @@
-# Deployment Guide
+# Despliegue del registro de notificaciones
 
-This project targets Polygon Amoy first and Polygon Mainnet after audit, operational rehearsals,
-and test coverage gates have passed.
+El recorrido validado utiliza Hardhat en loopback y proveedores de entrega mock.
+También existen scripts de despliegue y verificación para Polygon Amoy y mainnet.
+Esos scripts requieren configuración propia y no constituyen una validación de
+operación en una red pública.
 
-For local application development, use Hardhat Network. It gives the backend a real JSON-RPC
-endpoint without depending on Polygon Amoy or spending testnet funds.
+## Requisitos y comprobaciones
 
-## Environment
-
-Copy `.env.example` to `.env` and fill in:
-
-- `DEPLOYER_PRIVATE_KEY`: EOA or deployer key controlled by the release process.
-- `ADMIN_ADDRESS`: multisig or operational admin address that will receive contract roles.
-- `POLYGON_AMOY_RPC_URL`: Polygon Amoy RPC endpoint.
-- `POLYGON_MAINNET_RPC_URL`: Polygon Mainnet RPC endpoint.
-- `POLYGONSCAN_API_KEY`: API key for contract verification.
-
-The deployer account only needs deployment gas if `ADMIN_ADDRESS` is set to a separate multisig.
-
-## Local Hardhat
-
-Start a local JSON-RPC node:
+Desde la raíz del repositorio, selecciona Node 22 con la versión de `.nvmrc`. En el
+directorio `Blockchain/`:
 
 ```bash
-npm run node:local
+npm ci
+npm run build
+npm run typecheck
+npm run lint
+npm run coverage:ci
+npm run build
 ```
 
-Deploy the registry in another terminal:
+La última compilación restaura los artefactos normales después de instrumentar la
+cobertura. También se puede ejecutar el conjunto desde la raíz con
+`bash scripts/check.sh blockchain`. La CI genera JUnit y cobertura; sus comandos y
+resultados están en [CI.md](../../docs/CI.md).
+
+## Demo local con Hardhat
+
+La demo no necesita crear `Blockchain/.env` ni utilizar una clave de una red real.
+La plantilla `.env.example` contiene placeholders que se deben sustituir o retirar
+antes de cargarla: en particular, `DEPLOYER_PRIVATE_KEY` y `LOCAL_ADMIN_ADDRESS`
+no son valores utilizables tal como aparecen en ella.
+
+En una terminal, desde `Blockchain/`:
+
+```bash
+npm run node:local -- --hostname 127.0.0.1
+```
+
+En otra terminal, desde el mismo directorio:
 
 ```bash
 npm run deploy:local
 ```
 
-The local deployment uses chain id `31337` and `http://127.0.0.1:8545`. The script prints the
-backend environment variables. Complete `BLOCKCHAIN_RELAYER_PRIVATE_KEY` with the matching private
-key printed by `npm run node:local`:
+La red local tiene chain ID `31337` y el RPC predeterminado es
+`http://127.0.0.1:8545`. `deploy:local` utiliza la primera cuenta Hardhat como `admin`
+y operador; no utiliza `ADMIN_ADDRESS`. Solo establece `LOCAL_ADMIN_ADDRESS` si
+quieres deliberadamente otra cuenta local. El backend necesitará un firmante con
+`OPERATOR_ROLE`.
 
-```text
-BLOCKCHAIN_ENABLED=true
-BLOCKCHAIN_CHAIN_ID=31337
-BLOCKCHAIN_RPC_URL=http://127.0.0.1:8545
-BLOCKCHAIN_DEBT_REGISTRY_ADDRESS=0x...
-BLOCKCHAIN_RELAYER_FROM_ADDRESS=0x...
-BLOCKCHAIN_RELAYER_PRIVATE_KEY=<hardhat-account-private-key>
-BLOCKCHAIN_GAS_LIMIT=250000
-```
+El script imprime las variables `BLOCKCHAIN_*` que deben configurar el backend,
+incluida la dirección recién desplegada. La clave indicada debe ser la clave privada
+de desarrollo de la cuenta Hardhat elegida, conocida públicamente y mostrada por el nodo; nunca una clave
+con fondos reales. Para conectar toda la aplicación, consulta el
+[README principal](../../README.md) y el [README backend](../../Backend/README.md).
 
-Use one of the private keys printed by `npm run node:local`. By default, the deployer receives
-`OPERATOR_ROLE`, so using the first Hardhat account for deployment and backend signing is the
-simplest local setup.
+Hardhat conserva la cadena en memoria. Tras reiniciar el nodo hay que volver a
+desplegar y comprobar la dirección del contrato y el estado de la base de datos.
+Una base que conserva hashes y nonces de la cadena anterior no es una demo nueva:
+utiliza una base local desechable nueva para repetir la validación. El script
+`python3 scripts/ci-integration.py`, ejecutado desde la raíz con los requisitos de
+[CI.md](../../docs/CI.md), crea y retira sus propias bases y servicios.
 
-`deploy:local` ignores `ADMIN_ADDRESS` and uses the first local Hardhat account by default. Set
-`LOCAL_ADMIN_ADDRESS` only if you intentionally want another local admin/operator account.
+La guarda de desarrollo del backend restringe la clave Hardhat conocida y el perfil
+`hardhat` a RPC loopback y chain ID `31337`. Esta protección no convierte las cuentas
+de desarrollo en credenciales apropiadas para otros entornos.
 
-Hardhat keeps the chain in memory. If the node process is restarted, deploy again and update
-`BLOCKCHAIN_DEBT_REGISTRY_ADDRESS` before starting the backend.
+## Configuración de Polygon
 
-## Amoy
+Configura las variables en el entorno de la terminal o en un `.env` local ignorado
+por Git. Completa únicamente los valores que correspondan a tu despliegue:
+
+| Variable                  | Uso                                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| `DEPLOYER_PRIVATE_KEY`    | Clave del firmante que paga el despliegue; no utilizar claves Hardhat.                 |
+| `ADMIN_ADDRESS`           | Cuenta que recibe los tres roles del constructor. Si se omite, los recibe el deployer. |
+| `POLYGON_AMOY_RPC_URL`    | RPC para la red `polygonAmoy`, chain ID `80002`.                                       |
+| `POLYGON_MAINNET_RPC_URL` | RPC para la red `polygonMainnet`, chain ID `137`.                                      |
+| `POLYGONSCAN_API_KEY`     | Credencial del explorador para verificar el contrato.                                  |
+| `VERIFY`                  | Con valor `true`, solicita verificación al terminar el despliegue.                     |
+
+Selecciona conscientemente la cuenta de administración. Los scripts externos no
+detienen el despliegue para pedir confirmación ni exigen que `ADMIN_ADDRESS` esté
+definida; si falta, utilizan la cuenta deployer. El constructor rechaza la dirección
+cero. La administración puede residir en una multisig, pero su creación y custodia
+no forman parte de este repositorio.
+
+### Amoy
+
+Desde `Blockchain/`:
 
 ```bash
 npm run deploy:amoy
 ```
 
-To deploy and verify in one run:
+Para desplegar y solicitar verificación en el mismo proceso:
 
 ```bash
 VERIFY=true npm run deploy:amoy
 ```
 
-## Mainnet
+### Mainnet
 
-Before mainnet deployment:
-
-- Run `npm test`.
-- Run `npm run coverage` and keep statement/function/branch coverage above 90%.
-- Run `npm run lint:sol`.
-- Run `npm run slither`.
-- If Slither is not installed locally, install it with `pipx install slither-analyzer` or
-  `python3 -m pip install -r requirements-dev.txt` in an isolated Python environment.
-- Confirm the admin address is a production multisig or equivalent custody setup.
-- Confirm backend and relayer operator addresses are known and can be granted `OPERATOR_ROLE`.
-
-Deploy:
+El comando que utiliza `polygonMainnet` es:
 
 ```bash
 npm run deploy:mainnet
 ```
 
-Verify:
+Un despliegue en mainnet requiere decisiones de custodia, permisos, gas,
+confirmaciones, protección de datos, monitorización y respuesta a incidentes, además
+de revisión del contrato y del conjunto de la aplicación. La cobertura de pruebas
+no sustituye esas decisiones ni una auditoría independiente. Este documento no
+afirma que el proyecto esté preparado para producción por ejecutar el comando.
+
+## Verificación y roles
+
+Para verificar un contrato ya desplegado, configura su dirección en
+`NOTIFICATION_EVIDENCE_REGISTRY_ADDRESS` —o su alias
+`BLOCKCHAIN_NOTIFICATION_REGISTRY_ADDRESS`— y el `ADMIN_ADDRESS` exacto utilizado
+como argumento del constructor. Después ejecuta, según la red:
 
 ```bash
-DEBT_REGISTRY_ADDRESS=0x... ADMIN_ADDRESS=0x... npm run verify:mainnet
+npm run verify:amoy
 ```
 
-## Post-deployment role setup
+```bash
+npm run verify:mainnet
+```
 
-The constructor grants `DEFAULT_ADMIN_ROLE`, `OPERATOR_ROLE`, and `PAUSER_ROLE` to the configured
-admin. For production, use the admin account to grant:
+El nombre `NOTIFICATION_REGISTRY_ADDRESS` no es leído por el script de verificación.
+La verificación del código en el explorador y la confirmación de una transacción
+son comprobaciones diferentes.
 
-- `OPERATOR_ROLE` to the backend account or Alchemy Gas Manager relayer signer.
-- `PAUSER_ROLE` to the incident-response multisig or operational pause account.
+El constructor concede `DEFAULT_ADMIN_ROLE`, `OPERATOR_ROLE` y `PAUSER_ROLE` a
+`admin`. Si el backend utiliza otra cuenta, la administración debe otorgarle
+`OPERATOR_ROLE`. Los scripts no asignan ni revocan automáticamente roles a cuentas
+adicionales. Una vez desplegado, el backend necesita RPC, chain ID, dirección de
+contrato y credenciales de su propio firmante coherentes con esa red.
 
-Optionally revoke `OPERATOR_ROLE` or `PAUSER_ROLE` from the admin if separation of duties requires it.
+## Análisis adicional y límites
+
+`npm run slither` es un comando disponible para una instalación externa de Slither.
+El workflow actual no lo ejecuta y no se presenta como una comprobación superada.
+Los avisos de dependencias y los límites de seguridad están descritos en
+[SEGURIDAD.md](../../docs/SEGURIDAD.md); el funcionamiento del relayer y sus límites
+de recuperación, en [FIABILIDAD_NOTIFICACIONES.md](../../docs/FIABILIDAD_NOTIFICACIONES.md).

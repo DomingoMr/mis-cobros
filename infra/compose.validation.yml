@@ -1,0 +1,24 @@
+# Disposable local validation stack, separate from the application's usual database.
+name: notificaciones-validation
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: notificaciones_validation
+      POSTGRES_USER: miscobros
+      POSTGRES_PASSWORD: local_validation_password
+      TZ: Europe/Madrid
+    ports:
+      - "127.0.0.1:15433:5432"
+    volumes:
+      - postgres18-validation-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U miscobros -d notificaciones_validation"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
+volumes:
+  postgres18-validation-data:

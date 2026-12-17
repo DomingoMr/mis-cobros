@@ -3,10 +3,22 @@ logging:
     com.miscobros: DEBUG
     org.springframework.security: INFO
 
+server:
+  address: 127.0.0.1
+
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://127.0.0.1:5433/mcfintech_notificaciones}
+    username: ${DATABASE_USERNAME:miscobros}
+    password: ${DATABASE_PASSWORD:miscobros_dev_password}
+
 miscobros:
+  security:
+    mode: ${SECURITY_MODE:demo}
   blockchain:
     chain-id: ${BLOCKCHAIN_CHAIN_ID:${POLYGON_CHAIN_ID:31337}}
     rpc-url: ${BLOCKCHAIN_RPC_URL:${POLYGON_RPC_URL:http://127.0.0.1:8545}}
   notifications:
+    manual-enabled: ${NOTIFICATION_MANUAL_ENABLED:true}
     simulation:
       enabled: ${NOTIFICATION_SIMULATION_ENABLED:true}

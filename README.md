@@ -1,69 +1,132 @@
-# MisCobros
+# MC Fintech Notificaciones
 
-Aplicacion comercial para registrar compromisos de deuda con trazabilidad en Polygon y datos
-privados off-chain.
+**Notification workflows, reliable delivery attempts and verifiable EVM records.**
 
-## Estructura
+[![CI](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml)
 
-- `Blockchain/`: contratos inteligentes Hardhat ya existentes.
-- `Backend/`: API, workers e integraciones Spring Boot.
-- `FrontEnd/`: aplicacion React/Vite.
-- `infra/`: servicios locales de desarrollo, empezando por PostgreSQL.
-- `docs/`: arquitectura y guia de desarrollo para IA.
+[English](README.md) · [Español](README.es.md) · [Demo](docs/DEMO.md) · [API](docs/API.md) · [Architecture](docs/ARQUITECTURA_APLICACION.md)
 
-## Primer arranque local
+A Java/Spring Boot application for managing administrative case files, scheduling email/SMS
+reminders and recording their lifecycle on an EVM smart contract. Recipient details and message
+content stay in PostgreSQL; the contract stores opaque record IDs, commitments and timestamps.
 
-Requisitos recomendados:
+The main engineering challenge is coordinating a database, a notification provider and a blockchain
+without treating a timeout as a failed delivery or a transaction hash as a confirmed transaction.
 
-- Java 21 o superior.
-- Maven 3.9 o superior.
-- Node.js 20.19 o superior.
-- Docker Desktop o compatible.
+## What the application does
 
-Base de datos:
+- Creates case files with a recipient, communication, response deadline and reminder schedule.
+- Tracks provider acceptance separately from blockchain confirmation.
+- Supports pause, resume, close and cancel, with a downloadable evidence PDF.
+- Restricts access by JWT permissions and the organization in the signed token.
+- Provides a loopback-only demo with mock delivery and a real local Hardhat contract.
 
-```bash
-docker compose -f infra/docker-compose.yml up -d postgres
+This is a working MVP with automated verification. The reproducible demo sends no real email/SMS
+and uses no paid RPC, wallet funds or external identity provider. A blockchain record does not,
+by itself, establish delivery, readership or legal validity.
+
+## Engineering decisions
+
+| Problem | Implementation |
+| --- | --- |
+| Retried HTTP requests | Organization-scoped idempotency keys; replay returns the same case, changed content returns `409`. |
+| A provider may accept a request before a timeout | Persisted channel attempts and `DELIVERY_UNKNOWN`; uncertain outcomes are not automatically resent. |
+| The RPC response may be lost | Signed bytes, hash and nonce are stored before broadcast; retries reuse the same transaction. |
+| A transaction hash is not confirmation | The worker checks receipts, canonical block and configured confirmation depth before finalizing. |
+| Organizations must not share records | Ownership checks on every case/PDF/action route; foreign IDs return `404`. |
+| Personal data should stay off-chain | Opaque identifiers and versioned commitments on-chain; recipient and message data off-chain. |
+
+Details: [architecture](docs/ARQUITECTURA_APLICACION.md),
+[delivery reliability](docs/FIABILIDAD_NOTIFICACIONES.md) and [security](docs/SEGURIDAD.md).
+
+## Architecture
+
+```mermaid
+flowchart TB
+    UI["React application"] -->|"HTTP / JWT"| API["Spring Boot API"]
+    API <-->|"Case files and pending work"| DB["PostgreSQL"]
+    WORKER["Delivery and blockchain workers"] <-->|"Claims and results"| DB
+    WORKER -->|"Email / SMS"| PROVIDERS["SES / Twilio or mock"]
+    WORKER -->|"Signed transactions and receipts"| EVM["EVM registry"]
 ```
 
-PostgreSQL queda expuesto en `localhost:5433` para no interferir con instalaciones locales
-que ya usen el puerto `5432`.
+The API and workers run in the same Java application. The browser uses OIDC Authorization Code
+with PKCE for authenticated deployments; the explicit local demo does not need a login server.
+Provider and blockchain operations have independent persisted states.
 
-Blockchain local con Hardhat:
+| Layer | Technologies |
+| --- | --- |
+| Backend | Java 21, Spring Boot 4, Web3j, Spring Security, JUnit |
+| Persistence | PostgreSQL 18, Flyway V1–V7, JPA/JDBC |
+| Contract | Solidity 0.8.24, OpenZeppelin 5, Hardhat, TypeScript |
+| Web application | React 19, TypeScript, Vite, TanStack Query, OIDC/PKCE |
+| Verification | GitHub Actions on Ubuntu, H2/PostgreSQL, Vitest, contract coverage, HTTP smoke checks |
 
-```bash
-cd Blockchain
-npm install
-npm run node:local
-```
+## Try it locally
 
-En otra terminal:
+**Prerequisites:** Java 21, Maven 3.9+, Node 22 (`.nvmrc`), Python 3, a PostgreSQL `psql` client
+and Docker Compose for the dedicated local database. No Python packages are required.
 
-```bash
-cd Blockchain
-npm run deploy:local
-```
-
-Si el nodo Hardhat esta recien arrancado y este es el primer despliegue, el backend ya conoce la
-direccion local deterministica del contrato mediante el perfil `hardhat`.
-
-Backend:
+From a fresh clone, run at the repository root:
 
 ```bash
-cd Backend
-SPRING_PROFILES_ACTIVE=local,hardhat mvn spring-boot:run
+git clone https://github.com/DomingoMr/mis-cobros.git notification-evidence
+cd notification-evidence
+docker compose -f infra/compose.validation.yml up -d --wait postgres
+bash scripts/check.sh all
 ```
 
-Notificaciones externas:
-
-Por defecto el backend usa `NOTIFICATION_PROVIDER=mock`, que simula el envio de emails y SMS.
-Para enviar notificaciones reales, configura Amazon SES para email y Twilio para SMS, y arranca el backend con
-`NOTIFICATION_PROVIDER=aws`. Los detalles estan en `Backend/README.md`.
-
-Frontend:
+Then run the disposable integration stack:
 
 ```bash
-cd FrontEnd
-npm install
-npm run dev
+PGHOST=127.0.0.1 PGPORT=15433 PGUSER=miscobros \
+PGPASSWORD=local_validation_password python3 scripts/ci-integration.py
 ```
+
+The password is only for the local Compose service. The runner creates fresh databases, deploys
+the contract on chain `31337`, starts the APIs and frontend, exercises delivery and signed JWT
+access, then stops its processes and removes its databases and ephemeral tokens. Results are in
+`.local-validation/ci-integration/summary.json`. Use a new `--log-dir` for subsequent runs.
+
+**Want to explore the interface?** Follow the [interactive demo](docs/DEMO.md). It keeps the
+application running and walks through creation, mock delivery, PDF download and confirmed close.
+
+Setup, ports and troubleshooting: [demo guide](docs/DEMO.md) and [CI guide](docs/CI.md).
+Java 21 must be selected through `JAVA_HOME` or `PATH`; select Node 22 before running npm.
+
+## Verified behavior
+
+[GitHub Actions](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml) runs five jobs:
+backend/H2, backend/PostgreSQL, frontend, contracts and integration.
+
+| Check | Verified result |
+| --- | --- |
+| Backend | 153 tests on H2 and the same 153 on PostgreSQL 18 |
+| Frontend | 84 tests, lint and production build |
+| Contract | 19 tests; 100% statement, branch, function and line coverage |
+| Delivery integration | 32 checks, including pending mining, retry recovery and reverted close |
+| JWT integration | 26 checks for token validation, permissions, organization isolation and input limits |
+
+These are results from the [verified CI run](https://github.com/DomingoMr/mis-cobros/actions/runs/50137383286),
+not performance or production-usage figures. JUnit, coverage and integration diagnostics are available
+as workflow artifacts. [Scope and dependency findings](docs/CI.md#validación-y-límites).
+
+## Read the implementation
+
+| Start here | Focus |
+| --- | --- |
+| [Backend](Backend/README.md) | API, application services, delivery adapters and durable blockchain work |
+| [Contracts](Blockchain/README.md) | Registry lifecycle, roles, events and tests |
+| [Frontend](FrontEnd/README.md) | Case management, access control and pending/error states |
+| [API reference](docs/API.md) | HTTP routes, payloads, permissions and error responses |
+| [Development guide](CONTRIBUTING.md) | Local changes, migrations and validation commands |
+
+## Boundaries
+
+Provider acceptance is not a delivery receipt. PDF generation does not create an electronic
+signature or a qualified timestamp. Configured confirmation depth is not absolute finality.
+External IdP login, live SES/Twilio delivery and production operation are outside the automated
+local demonstration. The security and reliability documents describe those limits explicitly.
+
+The default development database is `mcfintech_notificaciones`. Do not reuse the former debt MVP's
+`miscobros` database: the notification schema is not an in-place migration of that earlier domain.

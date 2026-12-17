@@ -5,4 +5,4 @@ create table app_schema_version (
 );
 
 insert into app_schema_version (id, description)
-values (1, 'MisCobros backend baseline schema');
+values (1, 'MC Fintech Notificaciones backend baseline schema');

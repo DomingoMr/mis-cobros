@@ -1,164 +1,136 @@
-# Configuracion SES y Twilio para notificaciones
+# Integración opcional con Amazon SES y Twilio
 
-Esta guia describe como preparar Amazon SES para emails transaccionales y Twilio para SMS.
+La aplicación incluye un adaptador para EMAIL con Amazon SES y SMS con Twilio. Ambos se
+seleccionan mediante `NOTIFICATION_PROVIDER=aws`, por compatibilidad con el nombre de la
+configuración original; ese valor también activa Twilio para el canal SMS.
 
-## 1. Crear cuenta y region
+La demo y la CI utilizan exclusivamente `mock`. Las pruebas del adaptador simulan los SDK:
+**la validación publicada no incluye envíos reales a SES/Twilio**. Esta guía describe la
+configuración que admite el código, no un despliegue de producción certificado.
 
-1. Crea una cuenta en AWS.
-2. Activa MFA en el usuario root.
-3. Crea un usuario IAM o, preferiblemente en produccion, un rol IAM para la aplicacion.
-4. Elige una region para SES, por ejemplo `eu-west-1`.
+## Separación de entornos
 
-La identidad SES se verifica por region. Si cambias de region, tendras que verificar el dominio de
-nuevo.
+| Entorno | Configuración |
+| --- | --- |
+| Demo reproducible | `SECURITY_MODE=demo`, proveedor `mock`, loopback y, si se habilita blockchain, Hardhat 31337. |
+| Integración externa | `SECURITY_MODE=jwt`, emisor y audiencia propios, proveedor `aws` y canales seleccionados expresamente. |
 
-## 2. Verificar dominio en Amazon SES
+El modo demo rechaza proveedores externos. Copiar `Backend/.env.example` no prepara una
+integración externa: ese archivo selecciona la demo. Deben sustituirse sus valores de seguridad
+y perfiles por los del entorno JWT, como se explica en [SEGURIDAD.md](SEGURIDAD.md). No usar
+el servidor JWKS de las pruebas como proveedor de identidad de la aplicación.
 
-1. Entra en Amazon SES.
-2. Ve a `Configuration > Identities`.
-3. Crea una identidad de tipo `Domain`.
-4. Introduce el dominio de notificaciones, por ejemplo `mcnotifica.com`.
-5. Activa DKIM.
-6. Copia los registros DNS que muestra AWS.
-7. Anade esos registros en tu proveedor DNS.
-8. Espera a que SES muestre la identidad como `Verified`.
+## EMAIL: Amazon SES
 
-Una vez verificado el dominio, SES permite enviar desde direcciones del dominio, como
-`noreplay@mcnotifica.com`.
+El código usa `SesV2Client.sendEmail`, con un remitente, un destinatario y contenido de texto.
+Antes de probar el envío, prepara una identidad de remitente en la región elegida y los permisos
+SES de la identidad de ejecución. Las restricciones del sandbox se aplican por región; consulta
+la documentación oficial de [identidades](https://docs.aws.amazon.com/ses/latest/dg/verify-addresses-and-domains.html)
+y [acceso y límites de envío](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html).
 
-Recomendacion:
+| Variable | Uso |
+| --- | --- |
+| `AWS_REGION` | Región del cliente SES y de la identidad de envío. |
+| `AWS_SES_FROM_EMAIL` | Dirección de remitente verificada para esa configuración. |
+| `AWS_SES_FROM_NAME` | Nombre que acompaña al remitente; no es una credencial. |
+| `AWS_SES_REPLY_TO_EMAIL` | Buzón de respuesta opcional. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Credenciales estáticas opcionales del adaptador actual. No incluirlas en Git. |
 
-- Usar `noreplay@mcnotifica.com` como remitente.
-- Configurar `Reply-To` solo si existe un buzon operativo para respuestas.
-- Mantener el correo corporativo normal en Google Workspace, Microsoft 365 u otro proveedor si ya
-  existe. SES solo se usa como motor de envio transaccional.
+Si ambas credenciales estáticas están presentes, el código usa `StaticCredentialsProvider`.
+Si están vacías, utiliza `DefaultCredentialsProvider`, que permite resolver credenciales desde
+el entorno AWS compatible, por ejemplo un rol de ejecución. No basta con escribir el nombre
+de un rol en una variable de esta aplicación: debe estar aprovisionado en el despliegue.
+La [cadena de credenciales del SDK Java](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/credentials-chain.html)
+describe los mecanismos disponibles. No se ha validado aquí un despliegue AWS concreto.
 
-## 3. Configurar autenticacion del dominio
+Ejemplo de opciones de la aplicación para EMAIL, sin secretos ni envío automático:
 
-Configura como minimo:
-
-- DKIM: registros CNAME proporcionados por SES.
-- SPF: autorizar a SES en el dominio o subdominio de envio.
-- DMARC: politica inicial conservadora, por ejemplo `p=none`, y endurecer despues.
-
-Si usas `MAIL FROM` personalizado, crea un subdominio como `mail.mcnotifica.com` y configura los
-registros MX/TXT que indique SES.
-
-## 4. Sacar SES del sandbox
-
-Las cuentas nuevas de SES empiezan en sandbox. En sandbox solo puedes enviar a destinatarios
-verificados y hay limites bajos.
-
-Para produccion:
-
-1. En Amazon SES, abre `Account dashboard`.
-2. Pulsa `Request production access`.
-3. Selecciona tipo de correo `Transactional`.
-4. Indica la web del proyecto.
-5. Explica que se enviaran avisos transaccionales vinculados a reclamaciones creadas por usuarios
-   registrados.
-6. Confirma que tienes proceso para gestionar rebotes y quejas.
-
-Hasta que AWS apruebe la salida del sandbox, no podras enviar a cualquier destinatario real.
-
-## 5. Preparar permisos IAM
-
-Permisos minimos para que la aplicacion envie emails con SES:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": [
-        "ses:SendEmail",
-        "ses:SendRawEmail"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-```
-
-En produccion, limita los recursos y condiciones tanto como sea posible. Los permisos SMS ya no van
-por AWS; se configuran en Twilio.
-
-## 6. Configurar SMS en Twilio
-
-1. Crea o entra en tu cuenta de Twilio.
-2. Copia `Account SID` y `Auth Token`.
-3. Compra o selecciona un numero Twilio con capacidad SMS.
-4. Copia ese numero en formato E.164, por ejemplo `+15017122661`.
-5. Si estas en una cuenta trial, verifica tambien el numero destinatario de pruebas.
-
-Los SMS se cobran por segmento. Evita textos largos, enlaces extensos y caracteres que puedan forzar
-codificacion Unicode cuando no sean necesarios.
-
-## 7. Variables del backend
-
-```bash
+```properties
+SECURITY_MODE=jwt
+OIDC_ISSUER_URI=https://identity.example.invalid/issuer
+OIDC_AUDIENCE=notifications-api
 NOTIFICATION_PROVIDER=aws
 NOTIFICATION_ENABLED_CHANNELS=EMAIL
 NOTIFICATION_EMAIL_ENABLED=true
 NOTIFICATION_SMS_ENABLED=false
-AWS_REGION=eu-north-1
-AWS_ACCESS_KEY_ID=...
-AWS_SECRET_ACCESS_KEY=...
-AWS_SES_FROM_EMAIL=noreplay@mcnotifica.com
-AWS_SES_FROM_NAME=MisCobros
-AWS_SES_REPLY_TO_EMAIL=
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_MESSAGING_SERVICE_SID=
-TWILIO_FROM_PHONE_NUMBER=
-TWILIO_SMS_DEFAULT_COUNTRY_CODE=+34
+NOTIFICATION_MANUAL_ENABLED=false
+NOTIFICATION_SIMULATION_ENABLED=false
+BLOCKCHAIN_ENABLED=false
+AWS_REGION=eu-west-1
+AWS_SES_FROM_EMAIL=notifications@example.invalid
+AWS_SES_FROM_NAME=MC Fintech Notificaciones
 ```
 
-En AWS, sustituye claves estaticas por IAM Role siempre que sea posible.
+Los dominios `.invalid` son marcadores que deben sustituirse por servicios propios. El ejemplo
+no es una configuración lista para arrancar: además necesita base de datos, un emisor JWT real,
+identidad SES y credenciales de ejecución. Mantiene desactivados los disparadores de envío
+hasta que se decida realizar una prueba controlada.
 
-Para activar SMS con Twilio:
+## SMS: Twilio
 
-```bash
+El adaptador admite un Messaging Service o un número de origen. Comprueba en la
+[guía oficial de SMS](https://www.twilio.com/docs/messaging/quickstart) los requisitos actuales
+de tu cuenta y los destinatarios permitidos antes de realizar una prueba.
+
+| Variable | Uso |
+| --- | --- |
+| `TWILIO_ACCOUNT_SID` | Account SID; el adaptador exige prefijo `AC`. |
+| `TWILIO_AUTH_TOKEN` | Credencial de la cuenta; no incluirla en Git ni en capturas. |
+| `TWILIO_MESSAGING_SERVICE_SID` | Messaging Service con prefijo `MG`; tiene prioridad si está configurado. |
+| `TWILIO_FROM_PHONE_NUMBER` | Alternativa al Messaging Service: número de origen en formato E.164. |
+| `TWILIO_SMS_DEFAULT_COUNTRY_CODE` | Prefijo para normalizar números nacionales; `+34` por defecto. |
+
+Para incluir SMS, configura las credenciales por el canal de secretos del entorno y cambia:
+
+```properties
 NOTIFICATION_ENABLED_CHANNELS=EMAIL,SMS
 NOTIFICATION_SMS_ENABLED=true
-TWILIO_ACCOUNT_SID=AC...
-TWILIO_AUTH_TOKEN=...
-TWILIO_MESSAGING_SERVICE_SID=MG...
-# Alternativa si no usas Messaging Service:
-# TWILIO_FROM_PHONE_NUMBER=+1...
-TWILIO_SMS_DEFAULT_COUNTRY_CODE=+34
 ```
 
-`TWILIO_ACCOUNT_SID` debe ser el Account SID de Twilio y empezar por `AC`. El SID que empieza por
-`MG` es el Messaging Service SID y debe configurarse en `TWILIO_MESSAGING_SERVICE_SID`.
+Un canal solo se envía si está incluido en `NOTIFICATION_ENABLED_CHANNELS` y su indicador
+`NOTIFICATION_EMAIL_ENABLED` o `NOTIFICATION_SMS_ENABLED` está activo. Cuando el despachador
+procesa una fila de un canal deshabilitado, la marca `SKIPPED` sin llamar al proveedor.
 
-Mientras Twilio no este configurado, deja `NOTIFICATION_SMS_ENABLED=false`. El backend marcara SMS
-como `SKIPPED` y no intentara llamar a Twilio aunque exista una fila SMS pendiente.
+## Disparo y comprobación de una prueba controlada
 
-## 8. Prueba de extremo a extremo
+Configurar las credenciales no activa por sí solo el envío. El disparador programado se habilita
+con `NOTIFICATION_SIMULATION_ENABLED=true`; pese al nombre histórico, utiliza el proveedor
+configurado y puede efectuar envíos reales cuando este es `aws`.
 
-1. Arranca la base de datos.
-2. Arranca Hardhat y despliega el contrato si quieres registrar tambien en blockchain.
-3. Arranca backend con `NOTIFICATION_PROVIDER=aws`.
-4. Crea una reclamacion.
-5. Fuerza un aviso desde la pantalla de detalle.
-6. Comprueba en base de datos que `debt_notification_schedule` tenga para email:
-   - `status = SENT`
-   - `provider = AWS_SES`
-   - `provider_message_id` informado
-   - `sent_at` informado
-   - la fila SMS en `SKIPPED` si estas probando con `NOTIFICATION_SMS_ENABLED=false`
-7. Si SMS esta activo, comprueba que la fila SMS tenga `provider = TWILIO`.
-8. Comprueba en SES/Twilio las metricas de envio.
-9. Comprueba en la pantalla de detalle que aparece la transaccion blockchain de notificacion si
-   `BLOCKCHAIN_ENABLED=true`.
+El disparador manual exige `NOTIFICATION_MANUAL_ENABLED=true`, un expediente activo y, si se
+usa blockchain, su creación confirmada. La API JWT exige los scopes `notifications:read` y
+`notifications:write`; una petición válida identifica la secuencia explícitamente:
 
-## 9. Seguridad y proteccion de datos
+```http
+POST /api/v1/case-files/{id}/notifications/simulate?sequenceNumber=1
+Authorization: Bearer <access-token-del-emisor-propio>
+```
 
-- No enviar datos sensibles de deuda en SMS.
-- No enviar importes, NIF/CIF, IBAN ni motivo detallado en texto plano.
-- Usar el email/SMS como aviso de comunicacion pendiente.
-- Para consulta detallada, usar portal seguro con autenticacion o enlace temporal firmado.
-- Guardar rebotes, quejas y fallos de entrega para auditoria.
-- Tener contrato/DPA con AWS y Twilio, y documentar el tratamiento en el registro RGPD.
+La ruta conserva `simulate` por compatibilidad; **no significa que el proveedor sea simulado**.
+El valor de `NOTIFICATION_PROVIDER` determina si se llama a un servicio externo. El detalle
+de permisos, peticiones y respuestas está en [API.md](API.md).
+
+En una prueba decidida expresamente, utiliza un expediente y destinatarios de prueba propios.
+Después, comprueba el detalle de la API y la fila correspondiente en
+`case_file_notification_schedule`: `status`, `provider`, `provider_message_id`, `sent_at` y
+`attempts`. Los valores de proveedor esperados son `AWS_SES` para EMAIL y `TWILIO` para SMS.
+Contrasta el identificador con el registro del proveedor; el estado `SENT` de esta aplicación
+significa aceptación por el proveedor, no entrega ni lectura.
+
+Un resultado incierto queda en `DELIVERY_UNKNOWN` y requiere reconciliación antes de otro
+intento. Los SDK no hacen reintentos de transporte automáticos; el despachador controla los
+rechazos reintentables. La evidencia blockchain se procesa por separado y su confirmación
+tampoco demuestra entrega al destinatario. Véase [FIABILIDAD_NOTIFICACIONES.md](FIABILIDAD_NOTIFICACIONES.md).
+
+## Alcance de privacidad y operación
+
+Los mensajes actuales solo incluyen una referencia opaca del aviso e instrucciones para
+consultar el canal de la unidad emisora. No incluyen el expediente, su asunto, NIF, documentos
+ni el contenido completo. No hay un portal de destinatario ni un enlace de descarga firmado
+implementados por esta integración.
+
+La aplicación no incorpora webhooks de rebotes, quejas o confirmación de entrega de estos
+proveedores. Su conciliación, la custodia de credenciales y la configuración del proveedor
+forman parte de la preparación del despliegue; no deben presentarse como funcionalidades ya
+probadas por el recorrido local. Los controles de acceso y límites existentes se detallan en
+[SEGURIDAD.md](SEGURIDAD.md).

@@ -7,18 +7,19 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.6</version>
+        <version>4.0.10</version>
         <relativePath/>
     </parent>
 
     <groupId>com.miscobros</groupId>
-    <artifactId>miscobros-backend</artifactId>
+    <artifactId>mcfintech-notificaciones-backend</artifactId>
     <version>0.1.0-SNAPSHOT</version>
-    <name>MisCobros Backend</name>
-    <description>Backend API and workers for MisCobros.</description>
+    <name>MC Fintech Notificaciones Backend</name>
+    <description>Backend API and workers for MC Fintech Notificaciones.</description>
 
     <properties>
         <java.version>21</java.version>
+        <tomcat.version>11.0.30</tomcat.version>
         <aws.sdk.version>2.25.70</aws.sdk.version>
         <mockito.version>5.20.0</mockito.version>
         <twilio.version>12.1.1</twilio.version>

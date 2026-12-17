@@ -1,0 +1,258 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CI: "true"
+  TZ: UTC
+  JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
+
+jobs:
+  backend-h2:
+    name: Backend / H2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: Backend/pom.xml
+          overwrite-settings: false
+
+      - name: Verify backend with H2
+        run: bash scripts/check.sh backend-h2
+
+      - name: Preserve test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-h2-reports
+          path: Backend/target/surefire-reports/*.xml
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Preserve verified application for integration
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-jar
+          path: Backend/target/mcfintech-notificaciones-backend-0.1.0-SNAPSHOT.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  backend-postgres:
+    name: Backend / PostgreSQL 18
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: notificaciones_ci_tests
+          POSTGRES_USER: miscobros
+          POSTGRES_PASSWORD: ci_postgres_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U miscobros -d notificaciones_ci_tests"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      CI_DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/notificaciones_ci_tests
+      CI_DATABASE_USERNAME: miscobros
+      CI_DATABASE_PASSWORD: ci_postgres_password
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: Backend/pom.xml
+          overwrite-settings: false
+
+      - name: Verify backend with PostgreSQL
+        run: bash scripts/check.sh backend-postgres
+
+      - name: Preserve test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-postgres-reports
+          path: Backend/target/surefire-reports/*.xml
+          if-no-files-found: warn
+          retention-days: 7
+
+  frontend:
+    name: Frontend / lint, tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: FrontEnd/package-lock.json
+
+      - name: Verify frontend
+        run: bash scripts/check.sh frontend
+
+      - name: Preserve frontend reports and build
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-reports-and-build
+          path: |
+            FrontEnd/reports/junit.xml
+            FrontEnd/dist/
+          if-no-files-found: warn
+          retention-days: 7
+
+  blockchain:
+    name: Contracts / lint, tests and coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: Blockchain/package-lock.json
+
+      - name: Verify contracts
+        run: bash scripts/check.sh blockchain
+
+      - name: Preserve contract reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blockchain-reports
+          path: |
+            Blockchain/reports/junit.xml
+            Blockchain/coverage/
+            Blockchain/coverage.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  integration:
+    name: Integration / PostgreSQL, Hardhat and JWT
+    needs: [backend-h2, backend-postgres, frontend, blockchain]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: miscobros
+          POSTGRES_PASSWORD: ci_postgres_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U miscobros -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: miscobros
+      PGPASSWORD: ci_postgres_password
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          overwrite-settings: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            FrontEnd/package-lock.json
+            Blockchain/package-lock.json
+
+      - name: Retrieve verified backend
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-jar
+          path: Backend/target
+
+      - name: Ensure PostgreSQL client is available
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends --yes postgresql-client
+          fi
+          psql --version
+
+      - name: Install locked integration dependencies
+        run: |
+          npm ci --prefix Blockchain
+          npm ci --prefix FrontEnd
+
+      - name: Exercise local delivery and signed JWT access
+        run: >-
+          python3 scripts/ci-integration.py
+          --jar Backend/target/mcfintech-notificaciones-backend-0.1.0-SNAPSHOT.jar
+          --log-dir .local-validation/ci-integration
+
+      - name: Preserve integration diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: integration-diagnostics
+          path: |
+            .local-validation/ci-integration/logs/*.log
+            .local-validation/ci-integration/summary.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
