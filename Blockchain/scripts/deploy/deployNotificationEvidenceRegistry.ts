@@ -5,7 +5,9 @@ export interface DeployNotificationEvidenceRegistryOptions {
   verify?: boolean;
 }
 
-export async function deployNotificationEvidenceRegistry(options: DeployNotificationEvidenceRegistryOptions = {}) {
+export async function deployNotificationEvidenceRegistry(
+  options: DeployNotificationEvidenceRegistryOptions = {},
+) {
   const [deployer] = await ethers.getSigners();
   const admin = options.admin ?? deployer.address;
 
@@ -13,7 +15,9 @@ export async function deployNotificationEvidenceRegistry(options: DeployNotifica
     throw new Error(`Invalid admin address: ${admin}`);
   }
 
-  const NotificationEvidenceRegistry = await ethers.getContractFactory("NotificationEvidenceRegistry");
+  const NotificationEvidenceRegistry = await ethers.getContractFactory(
+    "NotificationEvidenceRegistry",
+  );
   const registry = await NotificationEvidenceRegistry.deploy(admin);
   await registry.waitForDeployment();
 

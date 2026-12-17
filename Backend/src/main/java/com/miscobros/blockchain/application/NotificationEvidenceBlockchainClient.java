@@ -1,13 +1,13 @@
 package com.miscobros.blockchain.application;
 
-import java.util.Optional;
+import java.math.BigInteger;
 
 public interface NotificationEvidenceBlockchainClient {
-    Optional<String> createCaseFile(String onchainRecordId, String commitment);
+    BigInteger pendingNonce();
 
-    Optional<String> closeCaseFile(String onchainRecordId, String closingCommitment);
+    PreparedBlockchainTransaction prepare(String action, String onchainRecordId, String commitment, BigInteger nonce);
 
-    Optional<String> cancelCaseFile(String onchainRecordId, String cancellationCommitment);
+    void broadcast(String rawTransaction, String expectedHash);
 
-    Optional<String> registerNotification(String onchainRecordId);
+    BlockchainReceipt receipt(String transactionHash);
 }

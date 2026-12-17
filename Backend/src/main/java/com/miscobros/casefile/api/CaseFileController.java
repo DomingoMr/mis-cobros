@@ -3,6 +3,9 @@ package com.miscobros.casefile.api;
 import com.miscobros.blockchain.application.BlockchainSubmissionService;
 import com.miscobros.blockchain.application.BlockchainSubmissionService.BlockchainSubmissionException;
 import com.miscobros.casefile.application.CaseFileCreationService;
+import com.miscobros.casefile.application.CaseFileAccess;
+import com.miscobros.security.CurrentIdentity;
+import org.springframework.beans.factory.annotation.Value;
 import com.miscobros.casefile.application.CaseFileCreationService.IdempotencyConflictException;
 import com.miscobros.casefile.application.CaseFileCreationService.MissingIdempotencyKeyException;
 import com.miscobros.casefile.application.CaseFileLifecycleService;
@@ -30,6 +33,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -43,6 +47,9 @@ public class CaseFileController {
     private final BlockchainSubmissionService blockchainSubmissionService;
     private final CaseFileRepository repository;
     private final CaseFileResponseMapper responseMapper;
+    private final CaseFileAccess access;
+    private final CurrentIdentity identity;
+    private final boolean manualEnabled;
 
     CaseFileController(
         CaseFileCreationService caseFileCreationService,
@@ -52,7 +59,9 @@ public class CaseFileController {
         NotificationSimulationService notificationSimulationService,
         BlockchainSubmissionService blockchainSubmissionService,
         CaseFileRepository repository,
-        CaseFileResponseMapper responseMapper
+        CaseFileResponseMapper responseMapper,
+        CaseFileAccess access, CurrentIdentity identity,
+        @Value("${miscobros.notifications.manual-enabled:false}") boolean manualEnabled
     ) {
         this.caseFileCreationService = caseFileCreationService;
         this.caseFileQueryService = caseFileQueryService;
@@ -62,20 +71,28 @@ public class CaseFileController {
         this.blockchainSubmissionService = blockchainSubmissionService;
         this.repository = repository;
         this.responseMapper = responseMapper;
+        this.access = access;
+        this.identity = identity;
+        this.manualEnabled = manualEnabled;
     }
 
     @GetMapping
-    public List<CaseFileSummaryResponse> listCaseFiles() {
-        return caseFileQueryService.listCaseFiles();
+    public List<CaseFileSummaryResponse> listCaseFiles(
+        @RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") int offset) {
+        if (limit < 1 || limit > 200 || offset < 0 || offset > 10000)
+            throw new IllegalArgumentException("limit must be 1..200 and offset 0..10000");
+        return caseFileQueryService.listCaseFiles(identity.current().organizationId(), limit, offset);
     }
 
     @GetMapping("/{caseFileId}")
     public CaseFileDetailResponse getCaseFile(@PathVariable UUID caseFileId) {
+        access.requireOwned(caseFileId);
         return caseFileQueryService.getCaseFile(caseFileId);
     }
 
     @GetMapping(value = "/{caseFileId}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     public ResponseEntity<byte[]> downloadCaseFilePdf(@PathVariable UUID caseFileId) {
+        access.requireOwned(caseFileId);
         byte[] pdf = caseFilePdfService.generateCaseFilePdf(caseFileId);
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"expediente-" + caseFileId + ".pdf\"")
@@ -85,27 +102,33 @@ public class CaseFileController {
 
     @PostMapping("/{caseFileId}/pause")
     public CaseFileDetailResponse pauseCaseFile(@PathVariable UUID caseFileId) {
+        access.requireOwned(caseFileId);
         return caseFileLifecycleService.pause(caseFileId);
     }
 
     @PostMapping("/{caseFileId}/resume")
     public CaseFileDetailResponse resumeCaseFile(@PathVariable UUID caseFileId) {
+        access.requireOwned(caseFileId);
         return caseFileLifecycleService.resume(caseFileId);
     }
 
     @PostMapping("/{caseFileId}/cancel")
     public CaseFileDetailResponse cancelCaseFile(@PathVariable UUID caseFileId) {
+        access.requireOwned(caseFileId);
         return caseFileLifecycleService.cancel(caseFileId);
     }
 
     @PostMapping("/{caseFileId}/close")
     public CaseFileDetailResponse closeCaseFile(@PathVariable UUID caseFileId) {
+        access.requireOwned(caseFileId);
         return caseFileLifecycleService.close(caseFileId);
     }
 
     @PostMapping("/{caseFileId}/notifications/simulate")
-    public CaseFileDetailResponse simulateNextNotification(@PathVariable UUID caseFileId) {
-        return notificationSimulationService.simulateNextNotification(caseFileId);
+    public CaseFileDetailResponse simulateNextNotification(@PathVariable UUID caseFileId, @RequestParam int sequenceNumber) {
+        access.requireOwned(caseFileId);
+        if (!manualEnabled) throw new org.springframework.security.access.AccessDeniedException("Manual notifications are disabled");
+        return notificationSimulationService.simulateNotification(caseFileId, sequenceNumber);
     }
 
     @PostMapping
@@ -113,7 +136,7 @@ public class CaseFileController {
         @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
         @Valid @RequestBody CreateCaseFileRequest request
     ) {
-        var result = caseFileCreationService.createCaseFile(request, idempotencyKey);
+        var result = caseFileCreationService.createCaseFile(request, idempotencyKey, identity.current());
         if (result.created()) {
             blockchainSubmissionService.submitCreateCaseFileIfConfigured(result.response().id());
         }
@@ -166,6 +189,25 @@ public class CaseFileController {
                 + ".");
         problem.setTitle("Invalid case file lifecycle transition");
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(NotificationSimulationService.CaseFileBusyException.class)
+    ResponseEntity<ProblemDetail> handleBusy(NotificationSimulationService.CaseFileBusyException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage()));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<ProblemDetail> handleInvalidArgument(IllegalArgumentException exception) {
+        return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage()));
+    }
+
+    @ExceptionHandler({org.springframework.web.bind.MethodArgumentNotValidException.class,
+        org.springframework.http.converter.HttpMessageNotReadableException.class,
+        org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
+    ResponseEntity<ProblemDetail> handleInvalidRequest() {
+        // Do not hand rejected DTO values to the default resolver, which may log personal data.
+        return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+            "Invalid request. Check field values and sizes."));
     }
 
     @ExceptionHandler(BlockchainSubmissionException.class)

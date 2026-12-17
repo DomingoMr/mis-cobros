@@ -17,7 +17,10 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { createCaseFile, CreateCaseFileResponse } from "../api/caseFiles";
 import { caseFileFormSchema, CaseFileFormValues } from "./caseFileFormSchema";
+import { useAccessPermissions } from "../auth/AccessContext";
+import { safeExternalUrl } from "../api/safeExternalUrl";
 import { NotificationCalendar } from "./NotificationCalendar";
+import { formatBlockchainStatus } from "./caseFileStatus";
 
 const defaultDeadline = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const demoDeadline = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -48,34 +51,26 @@ const initialForm: Record<keyof CaseFileFormValues, string | boolean> = {
 };
 
 const demoForm: Record<keyof CaseFileFormValues, string | boolean> = {
-  caseNumber: `EXP-2026-${String(Math.floor(Math.random() * 9000) + 1000)}`,
-  procedureType: "Procedimiento sancionador",
-  documentCategory: "Requerimiento",
-  subject: "Requerimiento de subsanación de documentación tributaria",
-  description:
-    "El contribuyente no ha aportado la documentación justificativa requerida en el plazo inicial. " +
-    "Se abre un nuevo período para la subsanación conforme al artículo 76 de la Ley 39/2015. " +
-    "El incumplimiento conllevará la resolución del expediente con los efectos desfavorables para el interesado.",
-  responsibleUnit: "Servicio de Gestión Tributaria",
-  responsiblePerson: "Elena Ruiz Martínez",
-  recipientName: "MC Fintech Solutions S.L.",
-  recipientTaxId: "41581772A",
-  recipientPostalAddress: "Avenida de la Innovación 14, 3B, 41092 Sevilla",
-  recipientEmail: "domingo@mcfintech.net",
-  recipientPhone: "662388866",
-  administrationName: "Agencia Estatal de Administración Tributaria",
-  senderUnitName: "Dependencia Regional de Gestión Tributaria de Andalucía",
-  senderEmail: "notificaciones.andalucia@aeat.es",
-  senderPhone: "901335533",
-  communicationTitle: "Requerimiento de subsanación documental — Expediente tributario",
-  communicationBody:
-    "En virtud de las atribuciones conferidas a esta Dependencia, y en el marco del expediente " +
-    "indicado, se le requiere la aportación de los siguientes documentos en el plazo de veinte días hábiles: " +
-    "(1) Declaración del Impuesto sobre Sociedades del ejercicio 2024, (2) Libro de facturas emitidas y recibidas, " +
-    "(3) Justificante bancario de las operaciones señaladas. La falta de atención a este requerimiento " +
-    "podrá dar lugar a la estimación de la propuesta de liquidación provisional.",
+  caseNumber: `DEMO-${String(Math.floor(Math.random() * 9000) + 1000)}`,
+  procedureType: "Validación de demostración",
+  documentCategory: "Notificación de prueba",
+  subject: "Solicitud de documentación de ejemplo",
+  description: "Expediente ficticio para probar el calendario y el registro de comunicaciones.",
+  responsibleUnit: "Unidad de demostración",
+  responsiblePerson: "Persona de ejemplo",
+  recipientName: "Entidad destinataria ficticia",
+  recipientTaxId: "DEMO-LOCAL",
+  recipientPostalAddress: "Dirección ficticia de demostración",
+  recipientEmail: "recipient@example.invalid",
+  recipientPhone: "+34000000000",
+  administrationName: "Organización de demostración",
+  senderUnitName: "Unidad emisora ficticia",
+  senderEmail: "sender@example.invalid",
+  senderPhone: "+34000000000",
+  communicationTitle: "Comunicación ficticia de demostración",
+  communicationBody: "Contenido de prueba sin efectos administrativos. Utilizado para validar el funcionamiento de la aplicación.",
   templateName: "Requerimiento de subsanación",
-  priority: "URGENT",
+  priority: "NORMAL",
   responseDeadline: demoDeadline,
   evidenceNoticeAccepted: true,
 };
@@ -83,6 +78,7 @@ const demoForm: Record<keyof CaseFileFormValues, string | boolean> = {
 type FieldErrors = Partial<Record<keyof CaseFileFormValues, string>>;
 
 export function NewCaseFilePage() {
+  const access = useAccessPermissions();
   const navigate = useNavigate();
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -97,6 +93,7 @@ export function NewCaseFilePage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!access.canWrite) return;
     if (createdCaseFile) {
       return;
     }
@@ -159,6 +156,8 @@ export function NewCaseFilePage() {
       setIsSubmitting(false);
     }
   };
+
+  if (!access.canWrite) return <main className="page"><p role="alert">No tienes permiso para crear expedientes.</p><Link to="/">Volver al inicio</Link></main>;
 
   return (
     <main className="page">
@@ -442,13 +441,13 @@ export function NewCaseFilePage() {
                 <CheckCircle2 aria-hidden="true" />
                 <span>
                   Expediente registrado correctamente. Estado blockchain:{" "}
-                  <strong>{createdCaseFile.blockchainStatus}</strong>
+                  <strong>{formatBlockchainStatus(createdCaseFile.blockchainStatus)}</strong>
                   {createdCaseFile.transactionHash ? (
                     <>
                       {" · Tx: "}
                       {createdCaseFile.transactionExplorerUrl ? (
                         <a
-                          href={createdCaseFile.transactionExplorerUrl}
+                          href={safeExternalUrl(createdCaseFile.transactionExplorerUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="tx-explorer-link"

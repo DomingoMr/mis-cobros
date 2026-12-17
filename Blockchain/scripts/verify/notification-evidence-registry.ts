@@ -1,8 +1,9 @@
 import { run } from "hardhat";
 
 async function main() {
-  const address = process.env.NOTIFICATION_EVIDENCE_REGISTRY_ADDRESS
-    ?? process.env.BLOCKCHAIN_NOTIFICATION_REGISTRY_ADDRESS;
+  const address =
+    process.env.NOTIFICATION_EVIDENCE_REGISTRY_ADDRESS ??
+    process.env.BLOCKCHAIN_NOTIFICATION_REGISTRY_ADDRESS;
   const admin = process.env.ADMIN_ADDRESS;
 
   if (!address) {

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -29,12 +29,16 @@ import {
   type CaseFileDetail,
   type CaseFileLifecycleStatus,
 } from "../api/caseFiles";
+import { useAccessPermissions } from "../auth/AccessContext";
+import { safeExternalUrl } from "../api/safeExternalUrl";
 import { NotificationCalendar } from "./NotificationCalendar";
+import { formatBlockchainStatus, hasPendingBlockchainState } from "./caseFileStatus";
 
 export function CaseFileDetailPage() {
+  const access = useAccessPermissions();
   const { caseFileId } = useParams();
-  const [lastNotificationTx, setLastNotificationTx] = useState<{ hash: string; url: string | null } | null>(null);
-  const notificationTimeoutRef = useRef<number>();
+  const [lastNotificationSequence, setLastNotificationSequence] = useState<number | null>(null);
+  const notificationTimeoutRef = useRef<number | undefined>(undefined);
   const queryClient = useQueryClient();
   const {
     data: caseFile,
@@ -42,9 +46,21 @@ export function CaseFileDetailPage() {
     isError,
   } = useQuery({
     queryKey: ["case-file", caseFileId],
-    queryFn: () => getCaseFile(caseFileId!),
-    enabled: Boolean(caseFileId),
+    queryFn: ({ signal }) => getCaseFile(caseFileId!, signal),
+    enabled: Boolean(caseFileId) && access.canRead,
+    refetchInterval: (query) => query.state.data && needsPolling(query.state.data) ? 2000 : false,
   });
+
+  useEffect(() => () => {
+    if (notificationTimeoutRef.current) {
+      window.clearTimeout(notificationTimeoutRef.current);
+    }
+  }, []);
+
+  const lastNotificationTx = caseFile?.blockchainTransactions
+    .filter((transaction) => transaction.action === "REGISTER_NOTIFICATION"
+      && transaction.notificationSequenceNumber === lastNotificationSequence)
+    .sort((left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime())[0];
 
   const lifecycleMutation = useMutation({
     mutationFn: ({ id, action }: { id: string; action: LifecycleAction }) => runLifecycleAction(id, action),
@@ -72,33 +88,23 @@ export function CaseFileDetailPage() {
   });
 
   const notificationMutation = useMutation({
-    mutationFn: (id: string) => simulateNotification(id),
-    onSuccess: (updatedCaseFile) => {
+    mutationFn: ({ id, sequenceNumber }: { id: string; sequenceNumber: number }) => simulateNotification(id, sequenceNumber),
+    onSuccess: (updatedCaseFile, { sequenceNumber }) => {
       queryClient.setQueryData(["case-file", updatedCaseFile.id], updatedCaseFile);
       void queryClient.invalidateQueries({ queryKey: ["case-files"] });
 
-      const notificationTx = [...updatedCaseFile.blockchainTransactions]
-        .filter((t) => t.action === "REGISTER_NOTIFICATION")
-        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
-
-      if (notificationTx && notificationTx.transactionHash) {
-        setLastNotificationTx({
-          hash: notificationTx.transactionHash,
-          url: notificationTx.transactionExplorerUrl,
-        });
-
-        if (notificationTimeoutRef.current) {
-          window.clearTimeout(notificationTimeoutRef.current);
-        }
-        notificationTimeoutRef.current = window.setTimeout(() => {
-          setLastNotificationTx(null);
-        }, 10000);
+      setLastNotificationSequence(sequenceNumber);
+      if (notificationTimeoutRef.current) {
+        window.clearTimeout(notificationTimeoutRef.current);
       }
+      notificationTimeoutRef.current = window.setTimeout(() => {
+        setLastNotificationSequence(null);
+      }, 10000);
     },
   });
 
   function handleLifecycleAction(action: LifecycleAction) {
-    if (!caseFileId) {
+    if (!caseFileId || !access.canWrite) {
       return;
     }
 
@@ -117,8 +123,10 @@ export function CaseFileDetailPage() {
   }
 
   function handleSimulatedNotification() {
-    if (caseFileId) {
-      notificationMutation.mutate(caseFileId);
+    const retrySequence = notificationMutation.isError ? notificationMutation.variables?.sequenceNumber : undefined;
+    const next = caseFile && notificationForAction(caseFile, retrySequence);
+    if (access.canWrite && access.manualNotificationsEnabled && caseFileId && caseFile && next && canSimulateNotification(caseFile, retrySequence)) {
+      notificationMutation.mutate({ id: caseFileId, sequenceNumber: next.sequenceNumber });
     }
   }
 
@@ -157,7 +165,7 @@ export function CaseFileDetailPage() {
               <div className="detail-counters" aria-label="Resumen de avisos">
                 <span>
                   <strong>{caseFile.completedNotifications}</strong>
-                  Avisos realizados
+                  Avisos procesados
                 </span>
                 <span>
                   <strong>{caseFile.pendingNotifications}</strong>
@@ -172,7 +180,7 @@ export function CaseFileDetailPage() {
                   <LifecycleProcessingNotice action={pendingLifecycleAction} />
                 ) : (
                   <>
-                    {caseFile.status === "ACTIVE" ? (
+                    {access.canWrite && caseFile.status === "ACTIVE" ? (
                       <button
                         className="secondary-button"
                         type="button"
@@ -183,7 +191,7 @@ export function CaseFileDetailPage() {
                         Suspender
                       </button>
                     ) : null}
-                    {caseFile.status === "PAUSED" ? (
+                    {access.canWrite && caseFile.status === "PAUSED" ? (
                       <button
                         className="secondary-button"
                         type="button"
@@ -194,7 +202,7 @@ export function CaseFileDetailPage() {
                         Reanudar
                       </button>
                     ) : null}
-                    {canFinalize(caseFile.status) ? (
+                    {access.canWrite && canFinalize(caseFile.status) ? (
                       <>
                         <button
                           className="secondary-button danger-button"
@@ -216,7 +224,7 @@ export function CaseFileDetailPage() {
                         </button>
                       </>
                     ) : null}
-                    {canSimulateNotification(caseFile) ? (
+                    {access.canWrite && access.manualNotificationsEnabled && canSimulateNotification(caseFile, notificationMutation.isError ? notificationMutation.variables?.sequenceNumber : undefined) ? (
                       <button
                         className="secondary-button"
                         type="button"
@@ -228,28 +236,28 @@ export function CaseFileDetailPage() {
                         ) : (
                           <BellRing aria-hidden="true" />
                         )}
-                        {notificationMutation.isPending ? "Enviando notificación..." : "Enviar notificación ahora"}
+                        {notificationMutation.isPending ? "Enviando notificación..." : notificationMutation.isError ? "Reintentar solicitud" : "Enviar notificación ahora"}
                       </button>
                     ) : null}
                     {lastNotificationTx ? (
-                      <div className="transaction-status-card completed" role="status" style={{ minWidth: "auto", padding: "8px 12px" }}>
+                      <div className={`transaction-status-card ${lastNotificationTx.status === "CONFIRMED" ? "completed" : "processing"}`} role="status" style={{ minWidth: "auto", padding: "8px 12px" }}>
                         <div className="transaction-status-heading">
-                          <SquareCheckBig aria-hidden="true" />
-                          <strong>Aviso registrado</strong>
+                          {lastNotificationTx.status === "CONFIRMED" ? <SquareCheckBig aria-hidden="true" /> : <FileSearch aria-hidden="true" />}
+                          <strong>{lastNotificationTx.status === "CONFIRMED" ? "Aviso confirmado en blockchain" : formatBlockchainStatus(lastNotificationTx.status)}</strong>
                         </div>
                         <p style={{ marginTop: 4 }}>
                           Tx:{" "}
-                          {lastNotificationTx.url ? (
-                            <a href={lastNotificationTx.url} target="_blank" rel="noopener noreferrer" className="tx-explorer-link">
-                              {lastNotificationTx.hash.slice(0, 16)}…
+                          {lastNotificationTx.transactionExplorerUrl && lastNotificationTx.transactionHash ? (
+                            <a href={safeExternalUrl(lastNotificationTx.transactionExplorerUrl)} target="_blank" rel="noopener noreferrer" className="tx-explorer-link">
+                              {lastNotificationTx.transactionHash.slice(0, 16)}…
                             </a>
                           ) : (
-                            <code>{lastNotificationTx.hash}</code>
+                            <code>{lastNotificationTx.transactionHash ?? "Pendiente de envío"}</code>
                           )}
                         </p>
                       </div>
                     ) : null}
-                    {isFinalized(caseFile.status) ? <FinalizedLifecycleNotice caseFile={caseFile} /> : null}
+                    {isFinalizationRequested(caseFile.status) ? <FinalizedLifecycleNotice caseFile={caseFile} /> : null}
                   </>
                 )}
               </div>
@@ -290,6 +298,13 @@ export function CaseFileDetailPage() {
               <div className="alert error-alert" role="alert">
                 <CircleAlert aria-hidden="true" />
                 <span>{notificationMutation.error.message}</span>
+              </div>
+            ) : null}
+
+            {nextNotification(caseFile)?.status === "DELIVERY_UNKNOWN" ? (
+              <div className="alert info-alert" role="status">
+                <CircleAlert aria-hidden="true" />
+                <span>El resultado del envío es desconocido. Revisa su estado con el proveedor antes de volver a enviar.</span>
               </div>
             ) : null}
 
@@ -339,6 +354,7 @@ export function CaseFileDetailPage() {
                 <h2 id="detail-calendar-title">Calendario de avisos</h2>
               </div>
               <NotificationCalendar schedule={caseFile.notificationSchedule} />
+              <p>La aceptación del proveedor no acredita la entrega ni la lectura del mensaje.</p>
             </section>
           </>
         ) : null}
@@ -373,18 +389,45 @@ function canFinalize(status: CaseFileLifecycleStatus) {
   return status === "ACTIVE" || status === "PAUSED";
 }
 
-function isFinalized(status: CaseFileLifecycleStatus) {
-  return status === "CANCELLED" || status === "CLOSED";
+function isFinalizationRequested(status: CaseFileLifecycleStatus) {
+  return ["CANCELLING", "CLOSING", "CANCELLED", "CLOSED"].includes(status);
 }
 
-function canSimulateNotification(caseFile: CaseFileDetail) {
-  return caseFile.status === "ACTIVE" && caseFile.pendingNotifications > 0;
+function canSimulateNotification(caseFile: CaseFileDetail, retrySequence?: number) {
+  const next = notificationForAction(caseFile, retrySequence);
+  return caseFile.status === "ACTIVE"
+    && caseFile.blockchainStatus === "CONFIRMED"
+    && next !== undefined
+    && next.status !== "DELIVERY_UNKNOWN"
+    && next.status !== "SENDING";
+}
+
+function notificationForAction(caseFile: CaseFileDetail, retrySequence?: number) {
+  return retrySequence === undefined
+    ? nextNotification(caseFile)
+    : caseFile.notificationSchedule.find((item) => item.sequenceNumber === retrySequence);
+}
+
+function nextNotification(caseFile: CaseFileDetail) {
+  return [...caseFile.notificationSchedule]
+    .sort((left, right) => left.sequenceNumber - right.sequenceNumber)
+    .find((item) => !["SENT", "SKIPPED", "FAILED_FINAL"].includes(item.status));
+}
+
+function needsPolling(caseFile: CaseFileDetail) {
+  return hasPendingBlockchainState(caseFile.blockchainStatus)
+    || caseFile.blockchainTransactions.some((transaction) => hasPendingBlockchainState(transaction.status))
+    || caseFile.notificationSchedule.some((item) => item.status === "SENDING" || item.status === "FAILED_RETRYABLE")
+    || caseFile.status === "CLOSING"
+    || caseFile.status === "CANCELLING";
 }
 
 function lifecycleStatusClass(status: CaseFileLifecycleStatus) {
   const classes: Record<CaseFileLifecycleStatus, string> = {
     ACTIVE: "success",
     PAUSED: "warning",
+    CLOSING: "warning",
+    CANCELLING: "warning",
     CANCELLED: "danger",
     CLOSED: "neutral",
   };
@@ -396,6 +439,8 @@ function formatLifecycleStatus(status: CaseFileLifecycleStatus) {
   const labels: Record<CaseFileLifecycleStatus, string> = {
     ACTIVE: "En curso",
     PAUSED: "Suspendido",
+    CLOSING: "Cierre solicitado",
+    CANCELLING: "Cancelación solicitada",
     CANCELLED: "Cancelado",
     CLOSED: "Cerrado",
   };
@@ -410,7 +455,7 @@ function LifecycleProcessingNotice({ action }: { action: LifecycleAction | undef
         <LoaderCircle className="spin" aria-hidden="true" />
         <strong>{action === "close" ? "Cerrando expediente" : "Cancelando expediente"}</strong>
       </div>
-      <p>Transacción enviada a blockchain. Esperando confirmación...</p>
+      <p>Registrando la solicitud. La confirmación blockchain se comprobará por separado.</p>
       <div className="transaction-progress" aria-hidden="true">
         <span />
       </div>
@@ -420,17 +465,17 @@ function LifecycleProcessingNotice({ action }: { action: LifecycleAction | undef
 
 function FinalizedLifecycleNotice({ caseFile }: { caseFile: CaseFileDetail }) {
   const transaction = findFinalizationTransaction(caseFile);
-  const closed = caseFile.status === "CLOSED";
+  const closed = caseFile.status === "CLOSED" || caseFile.status === "CLOSING";
   const actionLabel = closed ? "cerrado" : "cancelado";
 
-  if (transaction?.status === "PENDING") {
+  if (!transaction || !["CONFIRMED", "FAILED_RETRYABLE", "FAILED_FINAL"].includes(transaction.status)) {
     return (
       <div className="transaction-status-card processing" role="status">
         <div className="transaction-status-heading">
           <LoaderCircle className="spin" aria-hidden="true" />
-          <strong>Expediente {actionLabel}. Confirmación blockchain pendiente</strong>
+          <strong>{closed ? "Cierre solicitado" : "Cancelación solicitada"}. Confirmación blockchain pendiente</strong>
         </div>
-        <p>La operación está registrada y la transacción sigue procesándose.</p>
+        <p>La solicitud está guardada. Su confirmación en blockchain todavía no se ha verificado.</p>
         <div className="transaction-progress" aria-hidden="true">
           <span />
         </div>
@@ -438,14 +483,14 @@ function FinalizedLifecycleNotice({ caseFile }: { caseFile: CaseFileDetail }) {
     );
   }
 
-  if (transaction?.status === "FAILED_RETRYABLE") {
+  if (transaction.status === "FAILED_RETRYABLE" || transaction.status === "FAILED_FINAL") {
     return (
       <div className="transaction-status-card failed" role="alert">
         <div className="transaction-status-heading">
           <CircleAlert aria-hidden="true" />
-          <strong>Expediente {actionLabel}. Registro blockchain con incidencia</strong>
+          <strong>{closed ? "Cierre" : "Cancelación"} con incidencia en blockchain</strong>
         </div>
-        <p>{transaction.errorMessage ?? "La transacción no se ha podido confirmar."}</p>
+        <p>{transaction.errorMessage ?? formatBlockchainStatus(transaction.status)}</p>
       </div>
     );
   }
@@ -454,13 +499,13 @@ function FinalizedLifecycleNotice({ caseFile }: { caseFile: CaseFileDetail }) {
     <div className="transaction-status-card completed" role="status">
       <div className="transaction-status-heading">
         <SquareCheckBig aria-hidden="true" />
-        <strong>Expediente {actionLabel} en blockchain</strong>
+        <strong>Expediente {actionLabel}, confirmado en blockchain</strong>
       </div>
       <p>Hash de la transacción</p>
       {transaction?.transactionHash ? (
         transaction.transactionExplorerUrl ? (
           <a
-            href={transaction.transactionExplorerUrl}
+            href={safeExternalUrl(transaction.transactionExplorerUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className="tx-explorer-link"
@@ -478,7 +523,7 @@ function FinalizedLifecycleNotice({ caseFile }: { caseFile: CaseFileDetail }) {
 }
 
 function findFinalizationTransaction(caseFile: CaseFileDetail) {
-  const action = caseFile.status === "CLOSED" ? "CLOSE_CASE_FILE" : "CANCEL_CASE_FILE";
+  const action = caseFile.status === "CLOSED" || caseFile.status === "CLOSING" ? "CLOSE_CASE_FILE" : "CANCEL_CASE_FILE";
   return caseFile.blockchainTransactions
     .filter((transaction) => transaction.action === action)
     .sort((left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime())[0];
@@ -559,7 +604,7 @@ function BlockchainTransactions({ transactions }: { transactions: BlockchainTran
                 {transaction.transactionHash ? (
                   transaction.transactionExplorerUrl ? (
                     <a
-                      href={transaction.transactionExplorerUrl}
+                      href={safeExternalUrl(transaction.transactionExplorerUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="tx-explorer-link"
@@ -626,16 +671,6 @@ function formatPriority(priority: string) {
   return labels[priority] ?? priority;
 }
 
-function formatBlockchainStatus(status: string) {
-  const labels: Record<string, string> = {
-    PENDING_ONCHAIN: "Pendiente blockchain",
-    SENT: "Evidencia registrada",
-    FAILED_RETRYABLE: "Reintento blockchain",
-  };
-
-  return labels[status] ?? status;
-}
-
 function formatBlockchainAction(action: string) {
   const labels: Record<string, string> = {
     CREATE_CASE_FILE: "Creación de expediente",
@@ -648,20 +683,19 @@ function formatBlockchainAction(action: string) {
 }
 
 function formatBlockchainTransactionStatus(status: string) {
-  const labels: Record<string, string> = {
-    PENDING: "Pendiente de envío",
-    SENT: "Enviada a blockchain",
-    FAILED_RETRYABLE: "Fallida, reintentable",
-  };
-
-  return labels[status] ?? status;
+  return formatBlockchainStatus(status);
 }
 
 function blockchainTransactionStatusClass(status: string) {
   const classes: Record<string, string> = {
     PENDING: "warning",
-    SENT: "success",
+    PENDING_ONCHAIN: "warning",
+    PREPARED: "warning",
+    SUBMITTED: "warning",
+    CONFIRMED: "success",
+    SENT: "warning",
     FAILED_RETRYABLE: "danger",
+    FAILED_FINAL: "danger",
   };
 
   return classes[status] ?? "neutral";

@@ -1,9 +1,17 @@
 import { config as loadEnv } from "dotenv";
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { HardhatUserConfig } from "hardhat/config";
 import "@nomicfoundation/hardhat-toolbox";
 import "solidity-coverage";
 
 loadEnv();
+
+const junitReporting = process.env.HARDHAT_JUNIT === "1";
+const junitReportPath = join(__dirname, "reports", "junit.xml");
+if (junitReporting) {
+  mkdirSync(dirname(junitReportPath), { recursive: true });
+}
 
 const {
   HARDHAT_LOCAL_RPC_URL,
@@ -63,6 +71,15 @@ const config: HardhatUserConfig = {
   },
   mocha: {
     timeout: 60_000,
+    ...(junitReporting
+      ? {
+          reporter: "xunit",
+          reporterOptions: {
+            output: junitReportPath,
+            suiteName: "NotificationEvidenceRegistry",
+          },
+        }
+      : {}),
   },
 };
 

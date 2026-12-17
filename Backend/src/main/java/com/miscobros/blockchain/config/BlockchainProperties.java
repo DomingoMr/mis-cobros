@@ -13,6 +13,13 @@ public record BlockchainProperties(
     long gasLimit,
     String explorerUrl
 ) {
+    @Override
+    public String toString() {
+        return "BlockchainProperties[enabled=" + enabled + ", chainId=" + chainId
+            + ", registryAddress=" + registryAddress + ", relayerFromAddress=" + relayerFromAddress
+            + ", relayerPrivateKey=<redacted>, rpcUrl=<redacted>, explorerUrl=<redacted>, gasLimit=" + gasLimit + "]";
+    }
+
     public String transactionExplorerUrl(String txHash) {
         if (txHash == null || txHash.isBlank() || explorerUrl == null || explorerUrl.isBlank()) {
             return null;

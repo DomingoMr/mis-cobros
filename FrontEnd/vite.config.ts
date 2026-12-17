@@ -13,5 +13,6 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    env: { VITE_AUTH_MODE: "demo" },
   },
 });

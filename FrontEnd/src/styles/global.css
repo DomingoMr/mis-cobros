@@ -36,6 +36,29 @@ textarea {
   background: #f5f6f8;
 }
 
+.access-page {
+  display: grid;
+  min-height: calc(100vh - 100px);
+  place-items: center;
+  padding: 32px 20px;
+}
+
+.access-card {
+  width: min(100%, 480px);
+  padding: 32px;
+  border: 1px solid #e1e5eb;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgb(15 23 42 / 6%);
+}
+
+.access-card h1 { margin-top: 0; font-size: 1.65rem; }
+.access-card p { margin: 20px 0 28px; color: #4b5563; line-height: 1.6; }
+.access-card button + button { margin-left: 12px; }
+.session-identity { display: grid; gap: 3px; max-width: 240px; overflow-wrap: anywhere; }
+.session-identity strong { font-size: .95rem; }
+.session-identity small { font-size: .8rem; font-weight: 400; }
+
 .topbar {
   display: flex;
   min-height: 72px;
@@ -614,6 +637,28 @@ textarea {
 .calendar-summary span.pending {
   background: #fff7ed;
   color: #9a3412;
+}
+
+.calendar-day.processing,
+.calendar-day.unknown {
+  background: #f59e0b;
+  color: #ffffff;
+}
+
+.calendar-day.failed {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.calendar-summary span.processing,
+.calendar-summary span.unknown {
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.calendar-summary span.failed {
+  background: #fef2f2;
+  color: #991b1b;
 }
 
 .status-pill {

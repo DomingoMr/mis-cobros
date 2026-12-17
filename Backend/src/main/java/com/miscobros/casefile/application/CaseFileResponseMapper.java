@@ -154,6 +154,9 @@ public class CaseFileResponseMapper {
     }
 
     private static String statusFor(List<NotificationScheduleRecord> records) {
+        if (records.stream().anyMatch(record -> record.status().equals("DELIVERY_UNKNOWN"))) return "DELIVERY_UNKNOWN";
+        if (records.stream().anyMatch(record -> record.status().equals("SENDING"))) return "SENDING";
+        if (records.stream().anyMatch(record -> record.status().equals("FAILED_FINAL"))) return "FAILED_FINAL";
         boolean hasSentChannel = records.stream().anyMatch(record -> record.status().equals("SENT"));
         boolean allFinal = records.stream().allMatch(CaseFileResponseMapper::isFinalNotificationStatus);
         if (hasSentChannel && allFinal) {
@@ -166,6 +169,9 @@ public class CaseFileResponseMapper {
     }
 
     private static String timelineStatusFor(List<NotificationScheduleRecord> records) {
+        if (records.stream().anyMatch(record -> record.status().equals("DELIVERY_UNKNOWN"))) return "UNKNOWN";
+        if (records.stream().anyMatch(record -> record.status().equals("SENDING"))) return "PROCESSING";
+        if (records.stream().anyMatch(record -> record.status().equals("FAILED_FINAL"))) return "FAILED";
         boolean hasSentChannel = records.stream().anyMatch(record -> record.status().equals("SENT"));
         boolean allFinal = records.stream().allMatch(CaseFileResponseMapper::isFinalNotificationStatus);
         return hasSentChannel && allFinal ? "COMPLETED" : "PENDING";
@@ -174,6 +180,7 @@ public class CaseFileResponseMapper {
     private static int completedNotifications(List<NotificationScheduleRecord> notificationSchedule) {
         return recordsBySequence(notificationSchedule).values().stream()
             .filter(records -> records.stream().anyMatch(record -> record.status().equals("SENT"))
+                && records.stream().noneMatch(record -> record.status().equals("FAILED_FINAL"))
                 && records.stream().allMatch(CaseFileResponseMapper::isFinalNotificationStatus))
             .toList()
             .size();
@@ -187,7 +194,7 @@ public class CaseFileResponseMapper {
     }
 
     private static boolean isFinalNotificationStatus(NotificationScheduleRecord record) {
-        return record.status().equals("SENT") || record.status().equals("SKIPPED");
+        return record.status().equals("SENT") || record.status().equals("SKIPPED") || record.status().equals("FAILED_FINAL");
     }
 
     private static Map<Integer, List<NotificationScheduleRecord>> recordsBySequence(

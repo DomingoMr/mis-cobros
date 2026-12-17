@@ -146,7 +146,7 @@ class CaseFileControllerTests {
 
         String caseFileId = createdJson.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
 
-        mockMvc.perform(post("/api/v1/case-files/{caseFileId}/notifications/simulate", caseFileId))
+        mockMvc.perform(post("/api/v1/case-files/{caseFileId}/notifications/simulate", caseFileId).param("sequenceNumber", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.completedNotifications").value(1))
             .andExpect(jsonPath("$.notificationSchedule[0].status").value("SENT"))
@@ -166,7 +166,7 @@ class CaseFileControllerTests {
 
         String caseFileId = createdJson.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
 
-        mockMvc.perform(post("/api/v1/case-files/{caseFileId}/notifications/simulate", caseFileId))
+        mockMvc.perform(post("/api/v1/case-files/{caseFileId}/notifications/simulate", caseFileId).param("sequenceNumber", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.completedNotifications").value(1));
     }

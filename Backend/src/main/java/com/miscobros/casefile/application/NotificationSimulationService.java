@@ -1,288 +1,153 @@
 package com.miscobros.casefile.application;
 
 import com.miscobros.blockchain.application.BlockchainSubmissionService;
-import com.miscobros.blockchain.config.BlockchainProperties;
 import com.miscobros.casefile.api.CaseFileDetailResponse;
+import com.miscobros.casefile.domain.CaseFileLifecycleStatus;
 import com.miscobros.casefile.persistence.CaseFileRepository;
 import com.miscobros.casefile.persistence.NotificationDispatchRecord;
 import com.miscobros.notification.application.NotificationChannel;
 import com.miscobros.notification.application.NotificationMessage;
+import com.miscobros.notification.application.NotificationSendException;
 import com.miscobros.notification.application.NotificationSendResult;
 import com.miscobros.notification.application.NotificationSender;
 import com.miscobros.notification.config.NotificationDeliveryProperties;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import com.miscobros.notification.persistence.NotificationWorkRepository;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class NotificationSimulationService {
-    private static final Logger LOGGER = LoggerFactory.getLogger(NotificationSimulationService.class);
-
-    private final CaseFileRepository repository;
-    private final BlockchainSubmissionService blockchainSubmissionService;
-    private final BlockchainProperties blockchainProperties;
-    private final NotificationSender notificationSender;
-    private final NotificationDeliveryProperties notificationProperties;
-    private final CaseFileQueryService caseFileQueryService;
+    private final CaseFileRepository cases;
+    private final NotificationWorkRepository work;
+    private final BlockchainSubmissionService blockchain;
+    private final NotificationSender sender;
+    private final NotificationDeliveryProperties properties;
+    private final CaseFileQueryService queries;
+    private final TransactionTemplate transactions;
     private final boolean enabled;
-    private final int batchSize;
+    private final int sendingTimeout;
+    private final int maxAttempts;
 
-    NotificationSimulationService(
-        CaseFileRepository repository,
-        BlockchainSubmissionService blockchainSubmissionService,
-        BlockchainProperties blockchainProperties,
-        NotificationSender notificationSender,
-        NotificationDeliveryProperties notificationProperties,
-        CaseFileQueryService caseFileQueryService,
+    public NotificationSimulationService(CaseFileRepository cases, NotificationWorkRepository work,
+        BlockchainSubmissionService blockchain, NotificationSender sender, NotificationDeliveryProperties properties,
+        CaseFileQueryService queries, PlatformTransactionManager manager,
         @Value("${miscobros.notifications.simulation.enabled:false}") boolean enabled,
-        @Value("${miscobros.notifications.simulation.batch-size:50}") int batchSize
-    ) {
-        this.repository = repository;
-        this.blockchainSubmissionService = blockchainSubmissionService;
-        this.blockchainProperties = blockchainProperties;
-        this.notificationSender = notificationSender;
-        this.notificationProperties = notificationProperties;
-        this.caseFileQueryService = caseFileQueryService;
+        @Value("${miscobros.notifications.delivery.sending-timeout-seconds:300}") int sendingTimeout,
+        @Value("${miscobros.notifications.delivery.max-attempts:5}") int maxAttempts) {
+        this.cases = cases;
+        this.work = work;
+        this.blockchain = blockchain;
+        this.sender = sender;
+        this.properties = properties;
+        this.queries = queries;
+        this.transactions = new TransactionTemplate(manager);
         this.enabled = enabled;
-        this.batchSize = batchSize;
+        this.sendingTimeout = Math.max(120, sendingTimeout);
+        this.maxAttempts = Math.max(1,maxAttempts);
+        this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    @Scheduled(
-        initialDelayString = "${miscobros.notifications.simulation.initial-delay-ms:15000}",
-        fixedDelayString = "${miscobros.notifications.simulation.fixed-delay-ms:60000}"
-    )
-    @Transactional
-    public void runDueNotificationSimulation() {
-        if (enabled) {
-            processDueNotifications();
+    @Scheduled(initialDelayString="${miscobros.notifications.simulation.initial-delay-ms:15000}",
+        fixedDelayString="${miscobros.notifications.simulation.fixed-delay-ms:60000}")
+    public void runDueNotificationSimulation() { if (enabled) processDueNotifications(); }
+
+    // Recovery also runs when scheduled delivery is disabled: it never sends a message.
+    @Scheduled(initialDelayString="${miscobros.notifications.recovery.delay-ms:5000}",
+        fixedDelayString="${miscobros.notifications.recovery.delay-ms:5000}")
+    public void recoverPendingEvidence() {
+        work.recoverExpired(sendingTimeout);
+        if (blockchain.enabled()) for (var batch : work.completedBatches()) {
+            transactions.executeWithoutResult(status -> {
+                cases.lockLifecycleStatus(batch.caseFileId());
+                enqueueEvidence(batch.caseFileId(), batch.sequenceNumber());
+            });
         }
     }
 
     public int processDueNotifications() {
-        int processed = processDispatches(repository.findDueNotificationDispatches(LocalDate.now(), batchSize), false);
-        if (processed > 0) {
-            LOGGER.info("Processed {} due communication notification batch(es)", processed);
-        }
-        return processed;
+        var batches = work.dueBatches(blockchain.enabled());
+        for (var batch : batches) deliver(batch.caseFileId(), batch.sequenceNumber());
+        return batches.size();
     }
 
-    @Transactional
-    public CaseFileDetailResponse simulateNextNotification(UUID caseFileId) {
-        CaseFileDetailResponse caseFile = caseFileQueryService.getCaseFile(caseFileId);
-        if (blockchainProperties.enabled() && !"SENT".equals(caseFile.blockchainStatus())) {
+    public CaseFileDetailResponse simulateNotification(UUID caseId, int sequence) {
+        if (sequence < 1) throw new IllegalArgumentException("sequenceNumber must be positive");
+        CaseFileDetailResponse before = queries.getCaseFile(caseId);
+        if (blockchain.enabled() && !before.blockchainStatus().equals("CONFIRMED"))
             throw new NotificationBlockchainPreconditionException();
-        }
-        int processed = processDispatches(repository.findNextNotificationDispatchesByCaseFileId(caseFileId), true);
-        LOGGER.info("Manual communication notification request finished for caseFileId={} processedBatches={}", caseFileId, processed);
-        return caseFileQueryService.getCaseFile(caseFileId);
+        if (!before.status().equals("ACTIVE")) throw new CaseFileBusyException("Only active case files can send notifications");
+        if (work.dispatches(caseId, sequence).isEmpty()) throw new IllegalArgumentException("Unknown notification sequence");
+        deliver(caseId, sequence);
+        return queries.getCaseFile(caseId);
     }
 
-    private int processDispatches(List<NotificationDispatchRecord> dispatches, boolean manualRequest) {
-        if (dispatches.isEmpty()) {
-            if (manualRequest) {
-                LOGGER.info("No pending communication notifications found for manual request");
+    private void deliver(UUID caseId, int sequence) {
+        if (TransactionSynchronizationManager.isActualTransactionActive())
+            throw new IllegalStateException("Provider calls must run outside an existing database transaction");
+        for (NotificationDispatchRecord dispatch : work.dispatches(caseId, sequence)) {
+            UUID attempt = UUID.randomUUID();
+            boolean claimed = Boolean.TRUE.equals(transactions.execute(status -> {
+                if (cases.lockLifecycleStatus(caseId).orElseThrow(CaseFileQueryService.CaseFileNotFoundException::new)
+                    != CaseFileLifecycleStatus.ACTIVE) return false;
+                if (blockchain.enabled() && !cases.findResponseById(caseId).orElseThrow().blockchainStatus().equals("CONFIRMED")) return false;
+                return work.claim(dispatch.scheduleId(), attempt, maxAttempts);
+            }));
+            if (!claimed) continue;
+            if (!properties.delivery().isChannelEnabled(dispatch.channel())) {
+                work.skip(dispatch.scheduleId(), attempt);
+                continue;
             }
-            return 0;
-        }
-
-        int processed = 0;
-        for (List<NotificationDispatchRecord> batch : groupByCaseFileAndSequence(dispatches).values()) {
-            processBatch(batch);
-            processed++;
-        }
-        return processed;
-    }
-
-    private void processBatch(List<NotificationDispatchRecord> batch) {
-        NotificationDispatchRecord firstDispatch = batch.getFirst();
-        String channels = String.join(", ", batch.stream().map(NotificationDispatchRecord::channel).sorted().toList());
-        boolean allChannelSubmissionsSucceeded = true;
-        LOGGER.info(
-            "Processing communication notification caseFileId={} sequence={} scheduledDate={} channels={} provider={} enabledChannels={} emailEnabled={} smsEnabled={}",
-            firstDispatch.caseFileId(),
-            firstDispatch.sequenceNumber(),
-            firstDispatch.scheduledDate(),
-            channels,
-            notificationProperties.delivery().provider(),
-            notificationProperties.delivery().enabledChannels(),
-            notificationProperties.delivery().emailEnabled(),
-            notificationProperties.delivery().smsEnabled());
-
-        for (NotificationDispatchRecord dispatch : batch) {
-            allChannelSubmissionsSucceeded = sendChannel(dispatch) && allChannelSubmissionsSucceeded;
-        }
-
-        if (!allChannelSubmissionsSucceeded) {
-            LOGGER.warn(
-                "Communication notification caseFileId={} sequence={} not completed because at least one channel failed",
-                firstDispatch.caseFileId(),
-                firstDispatch.sequenceNumber());
-            return;
-        }
-
-        if (repository.allNotificationSchedulesFinal(firstDispatch.caseFileId(), firstDispatch.sequenceNumber())
-            && repository.hasSentNotificationChannel(firstDispatch.caseFileId(), firstDispatch.sequenceNumber())
-            && !repository.hasSentBlockchainNotification(firstDispatch.caseFileId(), firstDispatch.sequenceNumber())) {
+            NotificationSendResult result;
             try {
-                var transactionHash = blockchainSubmissionService.submitNotificationIfConfigured(
-                    firstDispatch.caseFileId(),
-                    firstDispatch.scheduleId(),
-                    firstDispatch.sequenceNumber());
-                transactionHash.ifPresentOrElse(
-                    txHash -> LOGGER.info(
-                        "Registered communication notification on-chain caseFileId={} sequence={} txHash={}",
-                        firstDispatch.caseFileId(),
-                        firstDispatch.sequenceNumber(),
-                        txHash),
-                    () -> LOGGER.info(
-                        "Skipped on-chain communication notification registration caseFileId={} sequence={} because blockchain is disabled",
-                        firstDispatch.caseFileId(),
-                        firstDispatch.sequenceNumber()));
-            } catch (RuntimeException exception) {
-                LOGGER.warn(
-                    "Could not register communication notification on-chain caseFileId={} sequence={}. Notification provider delivery will not be retried.",
-                    firstDispatch.caseFileId(),
-                    firstDispatch.sequenceNumber(),
-                    exception);
+                result = sender.send(new NotificationMessage(dispatch.caseFileId(), dispatch.scheduleId(), dispatch.sequenceNumber(),
+                    dispatch.scheduledDate(), NotificationChannel.valueOf(dispatch.channel()), dispatch.recipientEmail(),
+                    dispatch.recipientPhone(), dispatch.caseNumber(), dispatch.subject(), dispatch.senderEmail(), dispatch.senderPhone()));
+                if (result == null || result.messageId() == null || result.messageId().isBlank())
+                    throw new NotificationSendException("Provider acceptance has no message identifier");
+            } catch (RuntimeException error) {
+                String outcome = error instanceof NotificationSendException failure ? failure.outcome().name() : "UNKNOWN";
+                work.failed(dispatch.scheduleId(), attempt, outcome,
+                    outcome.equals("UNKNOWN") ? "Provider acceptance unknown; reconcile before retrying" : "Provider rejected this attempt", maxAttempts);
+                continue;
             }
-            repository.insertAudit(
-                UUID.randomUUID(),
-                firstDispatch.caseFileId(),
-                "CASE_FILE_NOTIFICATION_SENT",
-                Map.of(
-                    "sequenceNumber", Integer.toString(firstDispatch.sequenceNumber()),
-                    "scheduledDate", firstDispatch.scheduledDate().toString(),
-                    "channels", channels,
-                    "caseNumber", firstDispatch.caseNumber(),
-                    "subject", firstDispatch.subject()));
+            // Deliberately outside the provider catch: DB failure after acceptance leaves SENDING,
+            // recovered as DELIVERY_UNKNOWN, never as an automatic retry.
+            work.accepted(dispatch.scheduleId(), attempt, result.provider(), result.messageId());
+        }
+        transactions.executeWithoutResult(status -> {
+            cases.lockLifecycleStatus(caseId);
+            enqueueEvidence(caseId, sequence);
+        });
+        blockchain.processCaseFile(caseId);
+    }
+
+    /** Caller holds the case-file lock, including when a lifecycle request queues its final evidence. */
+    public void enqueueEvidence(UUID caseId, int sequence) {
+        if (!blockchain.enabled() || !cases.allNotificationSchedulesFinal(caseId, sequence)
+            || !cases.hasSentNotificationChannel(caseId, sequence)) return;
+        List<NotificationDispatchRecord> dispatches = work.dispatches(caseId, sequence);
+        if (cases.findBlockchainOperation(caseId, "REGISTER_NOTIFICATION", sequence).isEmpty()) {
+            blockchain.enqueue(caseId, "REGISTER_NOTIFICATION", dispatches.getFirst().scheduleId(), sequence);
+            cases.insertAudit(UUID.randomUUID(), caseId, "NOTIFICATION_ACCEPTED_BY_PROVIDER",
+                Map.of("sequenceNumber", Integer.toString(sequence)));
         }
     }
 
-    private boolean sendChannel(NotificationDispatchRecord dispatch) {
-        if (!notificationProperties.delivery().isChannelEnabled(dispatch.channel())) {
-            LOGGER.info(
-                "Skipping disabled communication notification channel caseFileId={} sequence={} channel={}",
-                dispatch.caseFileId(),
-                dispatch.sequenceNumber(),
-                dispatch.channel());
-            repository.markNotificationScheduleSkipped(
-                dispatch.scheduleId(),
-                "DISABLED",
-                dispatch.channel() + " channel is disabled by configuration");
-            return true;
-        }
-
-        try {
-            LOGGER.info(
-                "Sending communication notification channel caseFileId={} sequence={} channel={} destination={}",
-                dispatch.caseFileId(),
-                dispatch.sequenceNumber(),
-                dispatch.channel(),
-                maskedDestination(dispatch));
-            NotificationSendResult result = notificationSender.send(new NotificationMessage(
-                dispatch.caseFileId(),
-                dispatch.scheduleId(),
-                dispatch.sequenceNumber(),
-                dispatch.scheduledDate(),
-                NotificationChannel.valueOf(dispatch.channel()),
-                dispatch.recipientEmail(),
-                dispatch.recipientPhone(),
-                dispatch.caseNumber(),
-                dispatch.subject(),
-                dispatch.senderEmail(),
-                dispatch.senderPhone()));
-            repository.markNotificationScheduleSent(dispatch.scheduleId(), result.provider(), result.messageId());
-            LOGGER.info(
-                "Communication notification channel accepted caseFileId={} sequence={} channel={} provider={} providerMessageId={}",
-                dispatch.caseFileId(),
-                dispatch.sequenceNumber(),
-                dispatch.channel(),
-                result.provider(),
-                result.messageId());
-            return true;
-        } catch (RuntimeException exception) {
-            String failureMessage = sanitizeFailureMessage(exception);
-            LOGGER.warn(
-                "Communication notification channel failed caseFileId={} sequence={} channel={} reason={}",
-                dispatch.caseFileId(),
-                dispatch.sequenceNumber(),
-                dispatch.channel(),
-                failureMessage,
-                exception);
-            repository.markNotificationScheduleFailed(dispatch.scheduleId(), failureMessage);
-            return false;
-        }
+    public void enqueueCompletedEvidence(UUID caseId) {
+        for (int sequence : cases.findNotificationScheduleByCaseFileId(caseId).stream()
+            .map(record -> record.sequenceNumber()).distinct().toList()) enqueueEvidence(caseId, sequence);
     }
 
-    private static String maskedDestination(NotificationDispatchRecord dispatch) {
-        return switch (dispatch.channel()) {
-            case "EMAIL" -> maskEmail(dispatch.recipientEmail());
-            case "SMS" -> maskPhone(dispatch.recipientPhone());
-            default -> "unknown";
-        };
-    }
-
-    private static String maskEmail(String email) {
-        if (email == null || email.isBlank()) {
-            return "missing-email";
-        }
-        int atIndex = email.indexOf('@');
-        if (atIndex <= 1) {
-            return "***" + email.substring(Math.max(atIndex, 0));
-        }
-        return email.charAt(0) + "***" + email.substring(atIndex);
-    }
-
-    private static String maskPhone(String phone) {
-        if (phone == null || phone.isBlank()) {
-            return "missing-phone";
-        }
-        String digits = phone.replaceAll("\\D", "");
-        if (digits.length() <= 4) {
-            return "***";
-        }
-        return "***" + digits.substring(digits.length() - 4);
-    }
-
-    private static String sanitizeFailureMessage(RuntimeException exception) {
-        Throwable current = exception;
-        while (current.getCause() != null) {
-            current = current.getCause();
-        }
-        String message = current.getMessage();
-        if (message == null || message.isBlank()) {
-            message = exception.getMessage();
-        }
-        if (message == null || message.isBlank()) {
-            return "Notification delivery failed";
-        }
-        return message.length() > 500 ? message.substring(0, 500) : message;
-    }
-
-    private static Map<DispatchKey, List<NotificationDispatchRecord>> groupByCaseFileAndSequence(
-        List<NotificationDispatchRecord> dispatches
-    ) {
-        Map<DispatchKey, List<NotificationDispatchRecord>> grouped = new LinkedHashMap<>();
-        for (NotificationDispatchRecord dispatch : dispatches) {
-            grouped.computeIfAbsent(
-                new DispatchKey(dispatch.caseFileId(), dispatch.sequenceNumber()),
-                ignored -> new ArrayList<>()).add(dispatch);
-        }
-        return grouped;
-    }
-
-    private record DispatchKey(UUID caseFileId, int sequenceNumber) {
-    }
-
-    public static class NotificationBlockchainPreconditionException extends RuntimeException {
+    public static class NotificationBlockchainPreconditionException extends RuntimeException { }
+    public static class CaseFileBusyException extends RuntimeException {
+        public CaseFileBusyException(String message) { super(message); }
     }
 }

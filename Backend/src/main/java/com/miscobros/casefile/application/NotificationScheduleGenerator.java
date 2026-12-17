@@ -11,12 +11,15 @@ class NotificationScheduleGenerator {
     private static final int BUSINESS_DAY_INTERVAL = 3;
 
     List<NotificationScheduleDate> generate(LocalDate creationDate, LocalDate responseDeadline) {
+        SchedulePolicy.validateDeadline(creationDate, responseDeadline);
         LocalDate endDate = responseDeadline.isBefore(creationDate) ? creationDate : responseDeadline;
+        if (endDate.equals(creationDate)) {
+            return List.of(new NotificationScheduleDate(1, creationDate));
+        }
         List<NotificationScheduleDate> schedule = new ArrayList<>();
 
         LocalDate nextDate = creationDate;
-        int sequenceNumber = 1;
-        while (true) {
+        for (int sequenceNumber = 1; sequenceNumber <= SchedulePolicy.MAX_BATCHES; sequenceNumber++) {
             nextDate = addBusinessDays(nextDate, BUSINESS_DAY_INTERVAL);
             if (nextDate.isAfter(endDate)) {
                 if (schedule.isEmpty()) {
@@ -26,8 +29,8 @@ class NotificationScheduleGenerator {
             }
 
             schedule.add(new NotificationScheduleDate(sequenceNumber, nextDate));
-            sequenceNumber++;
         }
+        throw new IllegalArgumentException("Notification calendar exceeds the allowed number of batches");
     }
 
     private static LocalDate addBusinessDays(LocalDate date, int businessDays) {

@@ -1,3 +1,5 @@
+import { ApiError, apiFetch, readBlob, readJson } from "./http";
+
 export type CreateCaseFileRequest = {
   caseFile: {
     caseNumber: string;
@@ -34,7 +36,7 @@ export type CreateCaseFileRequest = {
 export type CreateCaseFileResponse = {
   id: string;
   status: CaseFileLifecycleStatus;
-  blockchainStatus: "PENDING_ONCHAIN" | "SENT" | "FAILED_RETRYABLE";
+  blockchainStatus: BlockchainStatus;
   onchainRecordId: string;
   commitment: string;
   transactionHash: string | null;
@@ -48,12 +50,22 @@ export type CreateCaseFileResponse = {
   notificationSchedule: NotificationScheduleItem[];
 };
 
-export type CaseFileLifecycleStatus = "ACTIVE" | "PAUSED" | "CANCELLED" | "CLOSED";
+export type CaseFileLifecycleStatus = "ACTIVE" | "PAUSED" | "CLOSING" | "CANCELLING" | "CANCELLED" | "CLOSED";
+
+export type BlockchainStatus =
+  | "PENDING_ONCHAIN"
+  | "PENDING"
+  | "PREPARED"
+  | "SUBMITTED"
+  | "CONFIRMED"
+  | "FAILED_RETRYABLE"
+  | "FAILED_FINAL"
+  | "SENT";
 
 export type BlockchainTransaction = {
   id: string;
   action: "CREATE_CASE_FILE" | "REGISTER_NOTIFICATION" | "CLOSE_CASE_FILE" | "CANCEL_CASE_FILE" | string;
-  status: "PENDING" | "SENT" | "FAILED_RETRYABLE" | string;
+  status: BlockchainStatus | string;
   chainId: number | null;
   contractAddress: string | null;
   fromAddress: string | null;
@@ -71,8 +83,8 @@ export type NotificationScheduleItem = {
   sequenceNumber: number;
   scheduledDate: string;
   channels: string[];
-  status: "PENDING" | "SENT" | "FAILED_RETRYABLE" | "PARTIAL";
-  timelineStatus: "COMPLETED" | "PENDING";
+  status: "PENDING" | "SENDING" | "SENT" | "SKIPPED" | "FAILED_RETRYABLE" | "FAILED_FINAL" | "PARTIAL" | "DELIVERY_UNKNOWN";
+  timelineStatus: "COMPLETED" | "PENDING" | "PROCESSING" | "UNKNOWN" | "FAILED";
 };
 
 export type CaseFileSummary = {
@@ -83,7 +95,7 @@ export type CaseFileSummary = {
   recipientName: string;
   responseDeadline: string;
   status: CaseFileLifecycleStatus;
-  blockchainStatus: "PENDING_ONCHAIN" | "SENT" | "FAILED_RETRYABLE";
+  blockchainStatus: BlockchainStatus;
   createdAt: string;
   completedNotifications: number;
   pendingNotifications: number;
@@ -116,29 +128,18 @@ export type CaseFileDetail = CreateCaseFileResponse & {
   blockchainTransactions: BlockchainTransaction[];
 };
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
-
-async function readJson<T>(response: Response, fallbackMessage: string): Promise<T> {
-  if (!response.ok) {
-    const problem = await response.json().catch(() => undefined);
-    throw new Error(problem?.detail ?? fallbackMessage);
-  }
-
-  return response.json() as Promise<T>;
-}
-
-export async function listCaseFiles(): Promise<CaseFileSummary[]> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/case-files`);
+export async function listCaseFiles(signal?: AbortSignal): Promise<CaseFileSummary[]> {
+  const response = await apiFetch("/api/v1/case-files", { signal });
   return readJson<CaseFileSummary[]>(response, "No se han podido cargar los expedientes.");
 }
 
-export async function getCaseFile(id: string): Promise<CaseFileDetail> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/case-files/${id}`);
+export async function getCaseFile(id: string, signal?: AbortSignal): Promise<CaseFileDetail> {
+  const response = await apiFetch(`/api/v1/case-files/${caseFileSegment(id)}`, { signal });
   return readJson<CaseFileDetail>(response, "No se ha podido cargar el expediente.");
 }
 
 export async function createCaseFile(request: CreateCaseFileRequest): Promise<CreateCaseFileResponse> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/case-files`, {
+  const response = await apiFetch("/api/v1/case-files", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -166,8 +167,11 @@ export async function closeCaseFile(id: string): Promise<CaseFileDetail> {
   return updateCaseFileLifecycle(id, "close", "No se ha podido cerrar el expediente.");
 }
 
-export async function simulateNotification(id: string): Promise<CaseFileDetail> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/case-files/${id}/notifications/simulate`, {
+export async function simulateNotification(id: string, sequenceNumber: number): Promise<CaseFileDetail> {
+  if (!Number.isSafeInteger(sequenceNumber) || sequenceNumber < 1) {
+    throw new ApiError(0, "La secuencia del aviso no es válida.");
+  }
+  const response = await apiFetch(`/api/v1/case-files/${caseFileSegment(id)}/notifications/simulate?sequenceNumber=${sequenceNumber}`, {
     method: "POST",
   });
 
@@ -175,13 +179,8 @@ export async function simulateNotification(id: string): Promise<CaseFileDetail> 
 }
 
 export async function downloadCaseFilePdf(id: string): Promise<Blob> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/case-files/${id}/pdf`);
-  if (!response.ok) {
-    const problem = await response.json().catch(() => undefined);
-    throw new Error(problem?.detail ?? "No se ha podido generar el PDF.");
-  }
-
-  return response.blob();
+  const response = await apiFetch(`/api/v1/case-files/${caseFileSegment(id)}/pdf`);
+  return readBlob(response, "No se ha podido generar el PDF.");
 }
 
 async function updateCaseFileLifecycle(
@@ -189,9 +188,16 @@ async function updateCaseFileLifecycle(
   action: "pause" | "resume" | "cancel" | "close",
   fallbackMessage: string,
 ): Promise<CaseFileDetail> {
-  const response = await fetch(`${apiBaseUrl}/api/v1/case-files/${id}/${action}`, {
+  const response = await apiFetch(`/api/v1/case-files/${caseFileSegment(id)}/${action}`, {
     method: "POST",
   });
 
   return readJson<CaseFileDetail>(response, fallbackMessage);
+}
+
+function caseFileSegment(id: string) {
+  if (!id || id === "." || id === "..") {
+    throw new ApiError(0, "El identificador del expediente no es válido.");
+  }
+  return encodeURIComponent(id);
 }

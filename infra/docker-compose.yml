@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: miscobros_dev_password
       TZ: Europe/Madrid
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres18-data:/var/lib/postgresql
       - ./postgres/init:/docker-entrypoint-initdb.d:ro

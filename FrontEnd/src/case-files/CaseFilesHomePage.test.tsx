@@ -1,3 +1,4 @@
+import { TestAccess } from "../test/TestAccess";
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -38,7 +39,7 @@ describe("CaseFilesHomePage", () => {
 
     expect(await screen.findByText("Subsanación documental")).toBeInTheDocument();
     expect(screen.getByText(/EXP-2026-0042/i)).toBeInTheDocument();
-    expect(screen.getByText(/2 realizados · 5 pendientes/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 procesados · 5 pendientes/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Subsanación documental/i })).toHaveAttribute(
       "href",
       "/expedientes/case-file-1",
@@ -52,8 +53,8 @@ function renderWithProviders(ui: React.ReactNode) {
   });
 
   return render(
-    <QueryClientProvider client={queryClient}>
+    <TestAccess><QueryClientProvider client={queryClient}>
       <MemoryRouter>{ui}</MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider></TestAccess>,
   );
 }

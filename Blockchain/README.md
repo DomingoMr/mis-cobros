@@ -17,7 +17,7 @@ documents and communication content remain off-chain.
 
 ## Contract
 
-Main contract: [contracts/NotificationEvidenceRegistry.sol](/Users/domingo/Desktop/MisCobros/Blockchain/contracts/NotificationEvidenceRegistry.sol)
+Main contract: [contracts/NotificationEvidenceRegistry.sol](contracts/NotificationEvidenceRegistry.sol)
 
 The registry stores:
 
@@ -113,5 +113,5 @@ Polygon Mainnet:
 npm run deploy:mainnet
 ```
 
-See [docs/DEPLOYMENT.md](/Users/domingo/Desktop/MisCobros/Blockchain/docs/DEPLOYMENT.md) for the
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the
 release checklist and verification flow.

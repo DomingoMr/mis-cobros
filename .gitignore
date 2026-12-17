@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!FrontEnd/.env.development
 
 # Java / Maven
 target/
@@ -11,6 +12,7 @@ target/
 node_modules/
 dist/
 coverage/
+reports/
 
 # IDE
 .idea/
@@ -19,4 +21,6 @@ coverage/
 
 # Logs
 *.log
+.local-validation/
+__pycache__/
 

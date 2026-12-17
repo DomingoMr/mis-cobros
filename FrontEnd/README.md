@@ -15,7 +15,7 @@ El logo de marca se referencia como `public/logo.png`.
 
 ## Requisitos
 
-- Node.js 20.19 o superior.
+- Node.js 22.24.0 (fijado en `.nvmrc` en la raiz del repositorio).
 - npm 10 o superior.
 
 ## Comandos

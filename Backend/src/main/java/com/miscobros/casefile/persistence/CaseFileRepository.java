@@ -6,9 +6,9 @@ import com.miscobros.casefile.application.NotificationScheduleDate;
 import com.miscobros.casefile.domain.BlockchainStatus;
 import com.miscobros.casefile.domain.CaseFileLifecycleStatus;
 import com.miscobros.commitment.application.CommitmentResult;
+import com.miscobros.security.CurrentIdentity;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -24,15 +24,18 @@ import org.springframework.stereotype.Repository;
 public class CaseFileRepository {
     private final NamedParameterJdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    private final CurrentIdentity identity;
 
-    CaseFileRepository(NamedParameterJdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
+    CaseFileRepository(NamedParameterJdbcTemplate jdbcTemplate, ObjectMapper objectMapper, CurrentIdentity identity) {
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
+        this.identity = identity;
     }
 
-    public void insertCaseFile(UUID caseFileId, CaseFilePayload payload, CommitmentResult commitment) {
+    public void insertCaseFile(UUID caseFileId, CaseFilePayload payload, CommitmentResult commitment, String organizationId) {
         MapSqlParameterSource params = new MapSqlParameterSource()
             .addValue("id", caseFileId)
+            .addValue("organizationId", organizationId)
             .addValue("status", CaseFileLifecycleStatus.ACTIVE.name())
             .addValue("blockchainStatus", BlockchainStatus.PENDING_ONCHAIN.name())
             .addValue("currentVersion", 1)
@@ -67,7 +70,7 @@ public class CaseFileRepository {
 
         jdbcTemplate.update("""
             insert into case_files (
-                id, status, blockchain_status, current_version,
+                id, organization_id, status, blockchain_status, current_version,
                 case_number, procedure_type, document_category, subject, description,
                 responsible_unit, responsible_person,
                 recipient_name, recipient_tax_id, recipient_postal_address, recipient_email, recipient_phone,
@@ -77,7 +80,7 @@ public class CaseFileRepository {
                 onchain_record_id, current_commitment,
                 commitment_algorithm, commitment_key_id, commitment_schema_version
             ) values (
-                :id, :status, :blockchainStatus, :currentVersion,
+                :id, :organizationId, :status, :blockchainStatus, :currentVersion,
                 :caseNumber, :procedureType, :documentCategory, :subject, :description,
                 :responsibleUnit, :responsiblePerson,
                 :recipientName, :recipientTaxId, :recipientPostalAddress, :recipientEmail, :recipientPhone,
@@ -145,16 +148,17 @@ public class CaseFileRepository {
     ) {
         jdbcTemplate.update("""
             insert into blockchain_transactions (
-                id, case_file_id, action, status, notification_schedule_id, notification_sequence_number
-            ) values (
-                :id, :caseFileId, :action, 'PENDING', :notificationScheduleId, :notificationSequenceNumber
-            )
+                id, case_file_id, action, status, notification_schedule_id, notification_sequence_number,
+                operation_key, payload_commitment
+            ) select :id, :caseFileId, :action, 'PENDING', :notificationScheduleId, :notificationSequenceNumber,
+                :operationKey, current_commitment from case_files where id = :caseFileId
             """, new MapSqlParameterSource()
             .addValue("id", transactionId)
             .addValue("caseFileId", caseFileId)
             .addValue("action", action)
             .addValue("notificationScheduleId", notificationScheduleId)
-            .addValue("notificationSequenceNumber", notificationSequenceNumber));
+            .addValue("notificationSequenceNumber", notificationSequenceNumber)
+            .addValue("operationKey", action + ":" + caseFileId + (notificationSequenceNumber == null ? "" : ":" + notificationSequenceNumber)));
     }
 
     public void insertAudit(UUID auditId, UUID caseFileId) {
@@ -164,11 +168,12 @@ public class CaseFileRepository {
     public void insertAudit(UUID auditId, UUID caseFileId, String action, Map<String, String> details) {
         jdbcTemplate.update("""
             insert into audit_log (id, aggregate_id, action, actor, details)
-            values (:id, :aggregateId, :action, 'local-user', :details)
+            values (:id, :aggregateId, :action, :actor, :details)
             """, new MapSqlParameterSource()
             .addValue("id", auditId)
             .addValue("aggregateId", caseFileId)
             .addValue("action", action)
+            .addValue("actor", identity.actorOrSystem())
             .addValue("details", writeJson(details)));
     }
 
@@ -201,28 +206,28 @@ public class CaseFileRepository {
             .addValue("channel", channel);
     }
 
-    public void insertIdempotencyRecord(String idempotencyKey, String requestHash, UUID caseFileId) {
+    public void insertIdempotencyRecord(String key, String hash, UUID caseId, int version, String organizationId) {
         jdbcTemplate.update("""
-            insert into idempotency_records (idempotency_key, request_hash, case_file_id)
-            values (:idempotencyKey, :requestHash, :caseFileId)
-            """, new MapSqlParameterSource()
-            .addValue("idempotencyKey", idempotencyKey)
-            .addValue("requestHash", requestHash)
-            .addValue("caseFileId", caseFileId));
+            insert into idempotency_records (organization_id, idempotency_key, request_hash, case_file_id, request_hash_version)
+            values (:organizationId, :key, :hash, :caseId, :version)
+            """, new MapSqlParameterSource("organizationId", organizationId).addValue("key", key)
+                .addValue("hash", hash).addValue("caseId", caseId).addValue("version", version));
     }
 
-    public Optional<IdempotencyRecord> findIdempotencyRecord(String idempotencyKey) {
+    public Optional<IdempotencyRecord> findIdempotencyRecord(String key, String organizationId) {
         return jdbcTemplate.query("""
-            select idempotency_key, request_hash, case_file_id
-            from idempotency_records
-            where idempotency_key = :idempotencyKey
-            """, new MapSqlParameterSource("idempotencyKey", idempotencyKey), (rs, rowNum) ->
-            new IdempotencyRecord(
-                rs.getString("idempotency_key"),
-                rs.getString("request_hash"),
-                rs.getObject("case_file_id", UUID.class)))
-            .stream()
-            .findFirst();
+            select idempotency_key, request_hash, case_file_id, request_hash_version
+            from idempotency_records where organization_id = :organizationId and idempotency_key = :key
+            """, new MapSqlParameterSource("organizationId", organizationId).addValue("key", key), (rs, row) ->
+                new IdempotencyRecord(rs.getString("idempotency_key"), rs.getString("request_hash"),
+                    rs.getObject("case_file_id", UUID.class), rs.getInt("request_hash_version")))
+            .stream().findFirst();
+    }
+
+    public boolean belongsToOrganization(UUID id, String organizationId) {
+        Long count = jdbcTemplate.queryForObject("select count(*) from case_files where id = :id and organization_id = :organizationId",
+            new MapSqlParameterSource("id", id).addValue("organizationId", organizationId), Long.class);
+        return count != null && count == 1;
     }
 
     public List<NotificationScheduleRecord> findNotificationScheduleByCaseFileId(UUID caseFileId) {
@@ -235,92 +240,13 @@ public class CaseFileRepository {
             """, new MapSqlParameterSource("caseFileId", caseFileId), (rs, rowNum) -> toNotificationScheduleRecord(rs));
     }
 
-    public List<NotificationDispatchRecord> findDueNotificationDispatches(LocalDate today, int limit) {
-        return jdbcTemplate.query("""
-            select ns.id, ns.case_file_id, ns.sequence_number, ns.scheduled_date, ns.channel,
-                   cf.recipient_email, cf.recipient_phone, cf.case_number, cf.subject,
-                   cf.sender_email, cf.sender_phone
-            from case_file_notification_schedule ns
-            join case_files cf on cf.id = ns.case_file_id
-            where ns.status in ('PENDING', 'FAILED_RETRYABLE')
-              and ns.scheduled_date <= :today
-              and cf.status = 'ACTIVE'
-              and cf.blockchain_status = 'SENT'
-            order by ns.scheduled_date asc, ns.case_file_id asc, ns.sequence_number asc, ns.channel asc
-            limit :limit
-            """, new MapSqlParameterSource()
-            .addValue("today", today)
-            .addValue("limit", limit), (rs, rowNum) -> toNotificationDispatchRecord(rs));
-    }
-
-    public List<NotificationDispatchRecord> findNextNotificationDispatchesByCaseFileId(UUID caseFileId) {
-        return jdbcTemplate.query("""
-            select ns.id, ns.case_file_id, ns.sequence_number, ns.scheduled_date, ns.channel,
-                   cf.recipient_email, cf.recipient_phone, cf.case_number, cf.subject,
-                   cf.sender_email, cf.sender_phone
-            from case_file_notification_schedule ns
-            join case_files cf on cf.id = ns.case_file_id
-            where ns.status in ('PENDING', 'FAILED_RETRYABLE')
-              and ns.case_file_id = :caseFileId
-              and cf.status = 'ACTIVE'
-              and ns.sequence_number = (
-                  select min(sequence_number)
-                  from case_file_notification_schedule
-                  where case_file_id = :caseFileId and status in ('PENDING', 'FAILED_RETRYABLE')
-              )
-            order by ns.channel asc
-            """, new MapSqlParameterSource("caseFileId", caseFileId), (rs, rowNum) -> toNotificationDispatchRecord(rs));
-    }
-
-    public void markNotificationScheduleSent(UUID scheduleId, String provider, String providerMessageId) {
-        jdbcTemplate.update("""
-            update case_file_notification_schedule
-            set status = 'SENT',
-                provider = :provider,
-                provider_message_id = :providerMessageId,
-                sent_at = now(),
-                last_error_message = null,
-                updated_at = now()
-            where id = :scheduleId
-            """, new MapSqlParameterSource()
-            .addValue("scheduleId", scheduleId)
-            .addValue("provider", provider)
-            .addValue("providerMessageId", providerMessageId));
-    }
-
-    public void markNotificationScheduleFailed(UUID scheduleId, String message) {
-        jdbcTemplate.update("""
-            update case_file_notification_schedule
-            set status = 'FAILED_RETRYABLE',
-                last_error_message = :message,
-                updated_at = now()
-            where id = :scheduleId
-            """, new MapSqlParameterSource()
-            .addValue("scheduleId", scheduleId)
-            .addValue("message", message));
-    }
-
-    public void markNotificationScheduleSkipped(UUID scheduleId, String provider, String message) {
-        jdbcTemplate.update("""
-            update case_file_notification_schedule
-            set status = 'SKIPPED',
-                provider = :provider,
-                last_error_message = :message,
-                updated_at = now()
-            where id = :scheduleId
-            """, new MapSqlParameterSource()
-            .addValue("scheduleId", scheduleId)
-            .addValue("provider", provider)
-            .addValue("message", message));
-    }
-
     public boolean allNotificationSchedulesFinal(UUID caseFileId, int sequenceNumber) {
         Long pendingCount = jdbcTemplate.queryForObject("""
             select count(*)
             from case_file_notification_schedule
             where case_file_id = :caseFileId
               and sequence_number = :sequenceNumber
-              and status not in ('SENT', 'SKIPPED')
+              and status not in ('SENT', 'SKIPPED', 'FAILED_FINAL')
             """, new MapSqlParameterSource()
             .addValue("caseFileId", caseFileId)
             .addValue("sequenceNumber", sequenceNumber), Long.class);
@@ -333,20 +259,6 @@ public class CaseFileRepository {
             from case_file_notification_schedule
             where case_file_id = :caseFileId
               and sequence_number = :sequenceNumber
-              and status = 'SENT'
-            """, new MapSqlParameterSource()
-            .addValue("caseFileId", caseFileId)
-            .addValue("sequenceNumber", sequenceNumber), Long.class);
-        return sentCount != null && sentCount > 0;
-    }
-
-    public boolean hasSentBlockchainNotification(UUID caseFileId, int sequenceNumber) {
-        Long sentCount = jdbcTemplate.queryForObject("""
-            select count(*)
-            from blockchain_transactions
-            where case_file_id = :caseFileId
-              and action = 'REGISTER_NOTIFICATION'
-              and notification_sequence_number = :sequenceNumber
               and status = 'SENT'
             """, new MapSqlParameterSource()
             .addValue("caseFileId", caseFileId)
@@ -379,13 +291,13 @@ public class CaseFileRepository {
                 rs.getTimestamp("updated_at").toInstant()));
     }
 
-    public List<CaseFileSummaryRecord> findAllSummaries() {
+    public List<CaseFileSummaryRecord> findSummaries(String organizationId, int limit, int offset) {
         return jdbcTemplate.query("""
             select id, case_number, subject, procedure_type, recipient_name,
                    response_deadline, status, blockchain_status, created_at
-            from case_files
-            order by created_at desc
-            """, (rs, rowNum) ->
+            from case_files where organization_id = :organizationId
+            order by created_at desc, id desc limit :limit offset :offset
+            """, new MapSqlParameterSource("organizationId", organizationId).addValue("limit", limit).addValue("offset", offset), (rs, rowNum) ->
             new CaseFileSummaryRecord(
                 rs.getObject("id", UUID.class),
                 rs.getString("case_number"),
@@ -456,6 +368,22 @@ public class CaseFileRepository {
             .findFirst();
     }
 
+    public Optional<CaseFileLifecycleStatus> lockLifecycleStatus(UUID id) {
+        return jdbcTemplate.query("select status from case_files where id = :id for update",
+            new MapSqlParameterSource("id", id), (rs, row) -> CaseFileLifecycleStatus.valueOf(rs.getString("status")))
+            .stream().findFirst();
+    }
+
+    public Optional<UUID> findBlockchainOperation(UUID caseId, String action, Integer sequence) {
+        return jdbcTemplate.query("""
+            select id from blockchain_transactions where case_file_id = :caseId and action = :action
+              and ((:sequence is null and notification_sequence_number is null) or notification_sequence_number = :sequence)
+            order by created_at, id limit 1
+            """, new MapSqlParameterSource("caseId", caseId).addValue("action", action)
+                .addValue("sequence", sequence, java.sql.Types.INTEGER), (rs, row) -> rs.getObject("id", UUID.class))
+            .stream().findFirst();
+    }
+
     public void updateLifecycleStatus(UUID caseFileId, CaseFileLifecycleStatus status) {
         jdbcTemplate.update("""
             update case_files
@@ -480,140 +408,6 @@ public class CaseFileRepository {
             .findFirst();
     }
 
-    public Optional<PendingBlockchainCaseFile> findPendingBlockchainCaseFile(UUID id) {
-        return jdbcTemplate.query("""
-            select id, onchain_record_id, current_commitment
-            from case_files
-            where id = :id and blockchain_status = 'PENDING_ONCHAIN'
-            """, new MapSqlParameterSource("id", id), (rs, rowNum) ->
-            new PendingBlockchainCaseFile(
-                rs.getObject("id", UUID.class),
-                rs.getString("onchain_record_id"),
-                rs.getString("current_commitment")))
-            .stream()
-            .findFirst();
-    }
-
-    public Optional<PendingBlockchainCaseFile> findBlockchainCaseFileById(UUID id) {
-        return jdbcTemplate.query("""
-            select id, onchain_record_id, current_commitment
-            from case_files
-            where id = :id
-            """, new MapSqlParameterSource("id", id), (rs, rowNum) ->
-            new PendingBlockchainCaseFile(
-                rs.getObject("id", UUID.class),
-                rs.getString("onchain_record_id"),
-                rs.getString("current_commitment")))
-            .stream()
-            .findFirst();
-    }
-
-    public void markBlockchainSent(UUID caseFileId, long chainId, String contractAddress, String fromAddress, String txHash) {
-        MapSqlParameterSource params = new MapSqlParameterSource()
-            .addValue("caseFileId", caseFileId)
-            .addValue("chainId", chainId)
-            .addValue("contractAddress", contractAddress)
-            .addValue("fromAddress", fromAddress)
-            .addValue("txHash", txHash);
-
-        jdbcTemplate.update("""
-            update case_files
-            set blockchain_status = 'SENT', updated_at = now()
-            where id = :caseFileId
-            """, params);
-        jdbcTemplate.update("""
-            update blockchain_transactions
-            set status = 'SENT', chain_id = :chainId, contract_address = :contractAddress,
-                from_address = :fromAddress, tx_hash = :txHash, attempts = attempts + 1, updated_at = now()
-            where case_file_id = :caseFileId and action = 'CREATE_CASE_FILE'
-            """, params);
-        jdbcTemplate.update("""
-            update outbox_events
-            set status = 'SENT', attempts = attempts + 1, updated_at = now()
-            where aggregate_id = :caseFileId and event_type = 'CREATE_CASE_FILE_ONCHAIN'
-            """, params);
-    }
-
-    public void markBlockchainFailed(UUID caseFileId, String message) {
-        jdbcTemplate.update("""
-            update case_files
-            set blockchain_status = 'FAILED_RETRYABLE', updated_at = now()
-            where id = :caseFileId
-            """, new MapSqlParameterSource("caseFileId", caseFileId));
-        jdbcTemplate.update("""
-            update blockchain_transactions
-            set status = 'FAILED_RETRYABLE', error_message = :message, attempts = attempts + 1, updated_at = now()
-            where case_file_id = :caseFileId and action = 'CREATE_CASE_FILE'
-            """, new MapSqlParameterSource()
-            .addValue("caseFileId", caseFileId)
-            .addValue("message", message));
-    }
-
-    public void markBlockchainActionSent(
-        UUID caseFileId,
-        String action,
-        long chainId,
-        String contractAddress,
-        String fromAddress,
-        String txHash
-    ) {
-        MapSqlParameterSource params = new MapSqlParameterSource()
-            .addValue("caseFileId", caseFileId)
-            .addValue("action", action)
-            .addValue("chainId", chainId)
-            .addValue("contractAddress", contractAddress)
-            .addValue("fromAddress", fromAddress)
-            .addValue("txHash", txHash);
-
-        jdbcTemplate.update("""
-            update blockchain_transactions
-            set status = 'SENT', chain_id = :chainId, contract_address = :contractAddress,
-                from_address = :fromAddress, tx_hash = :txHash, attempts = attempts + 1, updated_at = now()
-            where case_file_id = :caseFileId and action = :action
-            """, params);
-    }
-
-    public void markBlockchainTransactionSent(
-        UUID transactionId,
-        long chainId,
-        String contractAddress,
-        String fromAddress,
-        String txHash
-    ) {
-        jdbcTemplate.update("""
-            update blockchain_transactions
-            set status = 'SENT', chain_id = :chainId, contract_address = :contractAddress,
-                from_address = :fromAddress, tx_hash = :txHash, attempts = attempts + 1, updated_at = now()
-            where id = :transactionId
-            """, new MapSqlParameterSource()
-            .addValue("transactionId", transactionId)
-            .addValue("chainId", chainId)
-            .addValue("contractAddress", contractAddress)
-            .addValue("fromAddress", fromAddress)
-            .addValue("txHash", txHash));
-    }
-
-    public void markBlockchainActionFailed(UUID caseFileId, String action, String message) {
-        jdbcTemplate.update("""
-            update blockchain_transactions
-            set status = 'FAILED_RETRYABLE', error_message = :message, attempts = attempts + 1, updated_at = now()
-            where case_file_id = :caseFileId and action = :action
-            """, new MapSqlParameterSource()
-            .addValue("caseFileId", caseFileId)
-            .addValue("action", action)
-            .addValue("message", message));
-    }
-
-    public void markBlockchainTransactionFailed(UUID transactionId, String message) {
-        jdbcTemplate.update("""
-            update blockchain_transactions
-            set status = 'FAILED_RETRYABLE', error_message = :message, attempts = attempts + 1, updated_at = now()
-            where id = :transactionId
-            """, new MapSqlParameterSource()
-            .addValue("transactionId", transactionId)
-            .addValue("message", message));
-    }
-
     private CaseFileRecord toRecord(ResultSet rs) throws SQLException {
         return new CaseFileRecord(
             rs.getObject("id", UUID.class),
@@ -628,21 +422,6 @@ public class CaseFileRepository {
             rs.getString("recipient_name"),
             rs.getObject("response_deadline", java.time.LocalDate.class),
             rs.getTimestamp("created_at").toInstant());
-    }
-
-    private NotificationDispatchRecord toNotificationDispatchRecord(ResultSet rs) throws SQLException {
-        return new NotificationDispatchRecord(
-            rs.getObject("id", UUID.class),
-            rs.getObject("case_file_id", UUID.class),
-            rs.getInt("sequence_number"),
-            rs.getObject("scheduled_date", java.time.LocalDate.class),
-            rs.getString("channel"),
-            rs.getString("recipient_email"),
-            rs.getString("recipient_phone"),
-            rs.getString("case_number"),
-            rs.getString("subject"),
-            rs.getString("sender_email"),
-            rs.getString("sender_phone"));
     }
 
     private NotificationScheduleRecord toNotificationScheduleRecord(ResultSet rs) throws SQLException {
@@ -665,6 +444,6 @@ public class CaseFileRepository {
         }
     }
 
-    public record IdempotencyRecord(String idempotencyKey, String requestHash, UUID caseFileId) {
+    public record IdempotencyRecord(String idempotencyKey, String requestHash, UUID caseFileId, int requestHashVersion) {
     }
 }

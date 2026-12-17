@@ -251,9 +251,7 @@ describe("NotificationEvidenceRegistry", function () {
       const caseFile = await registry.getCaseFile(recordId);
       expect(caseFile.notificationCount).to.equal(2n);
       expect(caseFile.updatedAt).to.equal(BigInt(secondTimestamp));
-      expect(await registry.getNotificationTimestamp(recordId, 1)).to.equal(
-        BigInt(firstTimestamp),
-      );
+      expect(await registry.getNotificationTimestamp(recordId, 1)).to.equal(BigInt(firstTimestamp));
       expect(await registry.getNotificationTimestamp(recordId, 2)).to.equal(
         BigInt(secondTimestamp),
       );
@@ -291,17 +289,15 @@ describe("NotificationEvidenceRegistry", function () {
       await expect(registry.connect(pauser).pause())
         .to.emit(registry, "Paused")
         .withArgs(pauser.address);
-      await expect(registry.updateCaseFile(recordId, updatedCommitment)).to.be.revertedWithCustomError(
-        registry,
-        "EnforcedPause",
-      );
+      await expect(
+        registry.updateCaseFile(recordId, updatedCommitment),
+      ).to.be.revertedWithCustomError(registry, "EnforcedPause");
       await expect(
         registry.createCaseFile(ethers.id("case-file:paused"), commitment),
       ).to.be.revertedWithCustomError(registry, "EnforcedPause");
-      await expect(registry.closeCaseFile(recordId, updatedCommitment)).to.be.revertedWithCustomError(
-        registry,
-        "EnforcedPause",
-      );
+      await expect(
+        registry.closeCaseFile(recordId, updatedCommitment),
+      ).to.be.revertedWithCustomError(registry, "EnforcedPause");
       await expect(
         registry.cancelCaseFile(recordId, updatedCommitment),
       ).to.be.revertedWithCustomError(registry, "EnforcedPause");

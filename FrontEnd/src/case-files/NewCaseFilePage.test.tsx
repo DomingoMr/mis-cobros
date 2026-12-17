@@ -1,3 +1,4 @@
+import { TestAccess } from "../test/TestAccess";
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -25,6 +26,7 @@ describe("NewCaseFilePage", () => {
       onchainRecordId: "0xc0b3fdbd2c6aefebe398cdc95312fa1728283048ad369c3244d55816d41448ab",
       commitment: "0x0986818447818f3ba2900dccf24d15d1a818675932c32fae632d7af2f54799a8",
       transactionHash: null,
+      transactionExplorerUrl: null,
       caseNumber: "EXP-2026-0042",
       subject: "Subsanación documental",
       procedureType: "Procedimiento administrativo común",
@@ -44,9 +46,9 @@ describe("NewCaseFilePage", () => {
 
     const user = userEvent.setup();
     render(
-      <MemoryRouter>
+      <TestAccess><MemoryRouter>
         <NewCaseFilePage />
-      </MemoryRouter>,
+      </MemoryRouter></TestAccess>,
     );
 
     await user.type(screen.getByRole("textbox", { name: /Número de expediente/i }), "EXP-2026-0042");
@@ -81,7 +83,7 @@ describe("NewCaseFilePage", () => {
     expect(screen.getByRole("heading", { name: "Calendario de avisos" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "junio de 2026" })).toBeInTheDocument();
     expect(
-      screen.getByLabelText("18 de junio de 2026: Correo electrónico + Mensaje móvil. Pendiente."),
+      screen.getByLabelText("18 de junio de 2026: Correo electrónico + Mensaje móvil. Pendiente de envío."),
     ).toHaveTextContent("18");
     expect(screen.queryByRole("button", { name: /Registrar evidencia/i })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Consultar evidencia/i })).toHaveAttribute(

@@ -90,16 +90,17 @@ public class CaseFilePdfService {
         }
         document.blank();
 
-        document.section("Calendario y avisos registrados");
-        document.text("Avisos realizados: " + caseFile.completedNotifications());
+        document.section("Calendario y estado de envios");
+        document.text("Avisos procesados: " + caseFile.completedNotifications());
         document.text("Avisos pendientes: " + caseFile.pendingNotifications());
+        document.text("La aceptacion del proveedor no acredita la entrega ni la lectura del mensaje.");
         for (NotificationScheduleItemResponse item : caseFile.notificationSchedule()) {
             document.text(
                 "Aviso " + item.sequenceNumber()
                     + " - " + DATE_FORMATTER.format(item.scheduledDate())
                     + " - " + String.join(" + ", item.channels())
                     + " - " + timelineStatusLabel(item.timelineStatus())
-                    + " - Estado envio: " + item.status());
+                    + " - Estado envio: " + notificationStatusLabel(item.status()));
         }
 
         return document.toBytes();
@@ -109,6 +110,8 @@ public class CaseFilePdfService {
         return switch (status) {
             case "ACTIVE" -> "En curso";
             case "PAUSED" -> "Suspendido";
+            case "CLOSING" -> "Cierre solicitado";
+            case "CANCELLING" -> "Cancelacion solicitada";
             case "CANCELLED" -> "Cancelado";
             case "CLOSED" -> "Cerrado";
             default -> status;
@@ -117,9 +120,13 @@ public class CaseFilePdfService {
 
     private String blockchainStatusLabel(String status) {
         return switch (status) {
-            case "PENDING_ONCHAIN" -> "Pendiente blockchain";
-            case "SENT" -> "Registrada blockchain";
-            case "FAILED_RETRYABLE" -> "Reintento blockchain";
+            case "PENDING_ONCHAIN", "PENDING" -> "Pendiente de envio a blockchain";
+            case "PREPARED" -> "Preparada para envio a blockchain";
+            case "SUBMITTED" -> "Enviada; confirmacion pendiente";
+            case "CONFIRMED" -> "Confirmada en blockchain";
+            case "SENT" -> "Enviada; confirmacion sin verificar";
+            case "FAILED_RETRYABLE" -> "Pendiente de reintento";
+            case "FAILED_FINAL" -> "Fallo definitivo";
             default -> status;
         };
     }
@@ -135,12 +142,7 @@ public class CaseFilePdfService {
     }
 
     private String blockchainTransactionStatusLabel(String status) {
-        return switch (status) {
-            case "PENDING" -> "Pendiente de envio";
-            case "SENT" -> "Enviada a blockchain";
-            case "FAILED_RETRYABLE" -> "Fallida, reintentable";
-            default -> status;
-        };
+        return blockchainStatusLabel(status);
     }
 
     private String nullSafe(String value) {
@@ -149,8 +151,25 @@ public class CaseFilePdfService {
 
     private String timelineStatusLabel(String status) {
         return switch (status) {
-            case "COMPLETED" -> "Realizado";
+            case "COMPLETED" -> "Procesado";
             case "PENDING" -> "Pendiente";
+            case "PROCESSING" -> "En curso";
+            case "UNKNOWN" -> "Resultado desconocido";
+            case "FAILED" -> "Fallido";
+            default -> status;
+        };
+    }
+
+    private String notificationStatusLabel(String status) {
+        return switch (status) {
+            case "PENDING" -> "Pendiente de envio";
+            case "SENDING" -> "Envio en curso";
+            case "SENT" -> "Aceptado por el proveedor";
+            case "SKIPPED" -> "Envio omitido";
+            case "FAILED_RETRYABLE" -> "Pendiente de reintento";
+            case "FAILED_FINAL" -> "Envio fallido";
+            case "PARTIAL" -> "Envio parcial";
+            case "DELIVERY_UNKNOWN" -> "Resultado del envio desconocido";
             default -> status;
         };
     }

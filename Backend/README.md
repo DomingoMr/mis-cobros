@@ -3,6 +3,12 @@
 Backend Spring Boot para expedientes, comunicaciones, calendario de avisos, notificaciones SES/Twilio,
 PDF de evidencia y envio de transacciones a blockchain.
 
+La API exige JWT por defecto: `OIDC_ISSUER_URI`, `OIDC_AUDIENCE`, claim firmado `organization_id`
+y scopes `notifications:read` / `notifications:write`. La demo se selecciona expresamente con el
+perfil `local`, queda ligada a loopback y solo permite proveedores mock. Los datos existentes
+se migran a una organizacion sin asignar; no se entregan automaticamente a un usuario nuevo.
+Configuracion y limites: [SEGURIDAD.md](../docs/SEGURIDAD.md).
+
 ## Requisitos
 
 - Java 21 o superior.
@@ -19,16 +25,23 @@ PDF de evidencia y envio de transacciones a blockchain.
 - `POST /api/v1/case-files/{id}/resume`
 - `POST /api/v1/case-files/{id}/cancel`
 - `POST /api/v1/case-files/{id}/close`
-- `POST /api/v1/case-files/{id}/notifications/simulate-next`
-- `GET /api/v1/case-files/{id}/evidence.pdf`
+- `POST /api/v1/case-files/{id}/notifications/simulate?sequenceNumber=1`
+- `GET /api/v1/case-files/{id}/pdf`
 
 ## Comandos
+
+La creacion requiere `Idempotency-Key` (hasta 120 caracteres). El envio manual identifica una
+secuencia explicita: repetir la misma secuencia no avanza al siguiente aviso ni reenvia canales
+ya aceptados. La creacion blockchain debe estar `CONFIRMED` antes del envio.
 
 ```bash
 mvn spring-boot:run
 mvn test
 mvn verify
 ```
+
+El registro durable, los estados de confirmacion, los reintentos y las pruebas de fallos se
+documentan en [Fiabilidad de notificaciones](../docs/FIABILIDAD_NOTIFICACIONES.md).
 
 Si ya tienes un contenedor PostgreSQL de la rama anterior, crea una base separada antes de arrancar:
 
@@ -131,8 +144,9 @@ como `SKIPPED` y no bloqueara el registro del aviso ni la transaccion blockchain
 Cuando Twilio este listo, cambia a `NOTIFICATION_ENABLED_CHANNELS=EMAIL,SMS` y
 `NOTIFICATION_SMS_ENABLED=true`.
 
-Los emails y SMS no incluyen datos sensibles del expediente. Solo comunican que hay una comunicacion
-administrativa pendiente y remiten al canal seguro de consulta.
+Las plantillas incluyen una referencia opaca del aviso, sin numero ni asunto del expediente.
+La aceptacion del proveedor no acredita entrega o lectura. Los proveedores reales requieren
+modo JWT, con una configuracion de identidad y despliegue independiente de la demo local.
 
 ## Variables
 

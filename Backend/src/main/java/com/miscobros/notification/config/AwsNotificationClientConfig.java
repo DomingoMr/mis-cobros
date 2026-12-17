@@ -10,6 +10,7 @@ import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.core.retry.RetryPolicy;
 import software.amazon.awssdk.services.sesv2.SesV2Client;
 
 @Configuration
@@ -33,6 +34,9 @@ class AwsNotificationClientConfig {
         return SesV2Client.builder()
             .region(Region.of(properties.aws().region()))
             .credentialsProvider(credentialsProvider())
+            // A timed-out POST may already have been accepted. The durable dispatcher,
+            // rather than the SDK, decides whether another attempt is safe.
+            .overrideConfiguration(configuration -> configuration.retryPolicy(RetryPolicy.none()))
             .build();
     }
 

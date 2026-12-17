@@ -4,6 +4,10 @@ MVP para trazabilidad y evidencia digital de comunicaciones administrativas. La 
 centraliza expedientes, destinatarios, comunicaciones, vencimientos y avisos automaticos, y registra
 huellas verificables en blockchain sin publicar datos personales ni contenido sensible on-chain.
 
+La API utiliza JWT con permisos y aislamiento por organizacion. El frontend integra OIDC con
+Authorization Code y PKCE; la demo local es un modo explicito con proveedores simulados.
+Configuracion, migracion de datos y limites: [docs/SEGURIDAD.md](docs/SEGURIDAD.md).
+
 ## Alcance del MVP
 
 - Crear expedientes notificables con clasificacion documental, unidad responsable, destinatario,
@@ -39,7 +43,7 @@ Requisitos recomendados:
 
 - Java 21 o superior.
 - Maven 3.9 o superior.
-- Node.js 20.19 o superior.
+- Node.js 22.24.0 (version fijada en `.nvmrc` y `.tool-versions`).
 - Docker Desktop o compatible.
 
 Base de datos:
@@ -57,7 +61,7 @@ Blockchain local con Hardhat:
 
 ```bash
 cd Blockchain
-npm install
+npm ci
 npm run node:local
 ```
 
@@ -72,7 +76,7 @@ Backend:
 
 ```bash
 cd Backend
-SPRING_PROFILES_ACTIVE=local,hardhat mvn spring-boot:run
+SPRING_PROFILES_ACTIVE=local,hardhat NOTIFICATION_PROVIDER=mock mvn spring-boot:run
 ```
 
 Notificaciones externas:
@@ -86,6 +90,26 @@ Frontend:
 
 ```bash
 cd FrontEnd
-npm install
+npm ci
 npm run dev
 ```
+
+## Validacion local
+
+Los comandos de pruebas, los resultados y los limites de la validacion estan en
+[docs/VALIDACION_LOCAL.md](docs/VALIDACION_LOCAL.md). El recorrido HTTP con datos ficticios se
+puede repetir con `python3 scripts/smoke-local.py --confirm-mock` sobre una instancia local
+dedicada con el proveedor de notificaciones `mock` y Hardhat en la cadena `31337`.
+
+El flujo de confirmaciones, reintentos y deduplicacion esta descrito en
+[docs/FIABILIDAD_NOTIFICACIONES.md](docs/FIABILIDAD_NOTIFICACIONES.md). Para comprobar tambien
+minado pendiente, recuperacion de un rechazo del nodo y transacciones revertidas sobre un nodo
+Hardhat de validacion, usar `python3 scripts/smoke-local.py --confirm-mock --exercise-failures`.
+
+## Integración continua
+
+El [workflow de CI](.github/workflows/ci.yml) ejecuta las pruebas del backend con H2 y
+PostgreSQL 18, lint y pruebas del frontend, cobertura de contratos y recorridos HTTP
+con Hardhat y JWT. Los mismos comandos se pueden ejecutar localmente con
+`bash scripts/check.sh all` y `python3 scripts/ci-integration.py`.
+Requisitos, aislamiento, informes y límites: [docs/CI.md](docs/CI.md).

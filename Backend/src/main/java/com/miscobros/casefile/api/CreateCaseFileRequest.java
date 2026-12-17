@@ -1,5 +1,7 @@
 package com.miscobros.casefile.api;
 
+import com.miscobros.casefile.application.SchedulePolicy;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
@@ -50,5 +52,10 @@ public record CreateCaseFileRequest(
         @NotBlank @Size(max = 30) String priority,
         @NotNull LocalDate responseDeadline
     ) {
+        @AssertTrue(message = "responseDeadline must be within the next 366 days")
+        @JsonIgnore
+        public boolean isResponseDeadlineWithinAllowedHorizon() {
+            return responseDeadline == null || SchedulePolicy.withinAllowedHorizon(responseDeadline);
+        }
     }
 }

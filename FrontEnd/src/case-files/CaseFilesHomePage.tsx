@@ -2,11 +2,19 @@ import { CalendarCheck2, FilePlus2, TimerReset } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { listCaseFiles, type CaseFileLifecycleStatus } from "../api/caseFiles";
+import { useAccessPermissions } from "../auth/AccessContext";
+import { formatBlockchainStatus, hasPendingBlockchainState } from "./caseFileStatus";
 
 export function CaseFilesHomePage() {
+  const access = useAccessPermissions();
   const { data: caseFiles = [], isLoading, isError } = useQuery({
     queryKey: ["case-files"],
-    queryFn: listCaseFiles,
+    queryFn: ({ signal }) => listCaseFiles(signal),
+    enabled: access.canRead,
+    refetchInterval: (query) => query.state.data?.some((caseFile) =>
+      hasPendingBlockchainState(caseFile.blockchainStatus)
+      || caseFile.status === "CLOSING"
+      || caseFile.status === "CANCELLING") ? 2000 : false,
   });
 
   const openCount = caseFiles.filter((caseFile) => caseFile.status === "ACTIVE").length;
@@ -21,10 +29,10 @@ export function CaseFilesHomePage() {
             Evidencia digital, avisos automáticos y trazabilidad blockchain para comunicaciones administrativas.
           </p>
         </div>
-        <Link className="primary-button hero-action" to="/expedientes/nuevo">
+        {access.canWrite ? <Link className="primary-button hero-action" to="/expedientes/nuevo">
           <FilePlus2 aria-hidden="true" />
           Nuevo expediente
-        </Link>
+        </Link> : null}
       </section>
 
       <section className="metric-strip" aria-label="Resumen operativo">
@@ -76,7 +84,7 @@ export function CaseFilesHomePage() {
                   </span>
                   <span className="notice-count">
                     <CalendarCheck2 aria-hidden="true" />
-                    {caseFile.completedNotifications} realizados · {caseFile.pendingNotifications} pendientes
+                    {caseFile.completedNotifications} procesados · {caseFile.pendingNotifications} pendientes
                   </span>
                 </div>
               </Link>
@@ -96,6 +104,8 @@ function lifecycleStatusClass(status: CaseFileLifecycleStatus) {
   const classes: Record<CaseFileLifecycleStatus, string> = {
     ACTIVE: "success",
     PAUSED: "warning",
+    CLOSING: "warning",
+    CANCELLING: "warning",
     CANCELLED: "danger",
     CLOSED: "neutral",
   };
@@ -107,19 +117,11 @@ function formatLifecycleStatus(status: CaseFileLifecycleStatus) {
   const labels: Record<CaseFileLifecycleStatus, string> = {
     ACTIVE: "En curso",
     PAUSED: "Suspendido",
+    CLOSING: "Cierre solicitado",
+    CANCELLING: "Cancelación solicitada",
     CANCELLED: "Cancelado",
     CLOSED: "Cerrado",
   };
 
   return labels[status];
-}
-
-function formatBlockchainStatus(status: string) {
-  const labels: Record<string, string> = {
-    PENDING_ONCHAIN: "Pendiente blockchain",
-    SENT: "Evidencia registrada",
-    FAILED_RETRYABLE: "Reintento blockchain",
-  };
-
-  return labels[status] ?? status;
 }

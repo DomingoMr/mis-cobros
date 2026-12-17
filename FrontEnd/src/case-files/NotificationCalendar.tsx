@@ -1,4 +1,5 @@
 import { NotificationScheduleItem } from "../api/caseFiles";
+import { formatNotificationStatus } from "./caseFileStatus";
 
 export function NotificationCalendar({ schedule }: { schedule: NotificationScheduleItem[] }) {
   const scheduledByDate = new Map(schedule.map((item) => [item.scheduledDate, item]));
@@ -28,7 +29,7 @@ export function NotificationCalendar({ schedule }: { schedule: NotificationSched
               const label = scheduleItem
                 ? `${formatScheduleDate(day.isoDate)}: ${scheduleItem.channels
                     .map(formatChannel)
-                    .join(" + ")}. ${formatTimelineStatus(scheduleItem.timelineStatus)}.`
+                    .join(" + ")}. ${formatNotificationStatus(scheduleItem.status)}.`
                 : formatScheduleDate(day.isoDate);
 
               return (
@@ -49,7 +50,7 @@ export function NotificationCalendar({ schedule }: { schedule: NotificationSched
         {schedule.map((item) => (
           <span key={`${item.sequenceNumber}-${item.scheduledDate}`} className={item.timelineStatus.toLowerCase()}>
             {formatShortScheduleDate(item.scheduledDate)} · {item.channels.map(formatChannel).join(" + ")} ·{" "}
-            {formatTimelineStatus(item.timelineStatus)}
+            {formatNotificationStatus(item.status)}
           </span>
         ))}
       </div>
@@ -110,13 +111,4 @@ function formatChannel(channel: string) {
   };
 
   return labels[channel] ?? channel;
-}
-
-function formatTimelineStatus(status: string) {
-  const labels: Record<string, string> = {
-    COMPLETED: "Aviso realizado",
-    PENDING: "Pendiente",
-  };
-
-  return labels[status] ?? status;
 }

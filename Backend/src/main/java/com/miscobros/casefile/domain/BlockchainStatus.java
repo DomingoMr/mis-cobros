@@ -2,7 +2,10 @@ package com.miscobros.casefile.domain;
 
 public enum BlockchainStatus {
     PENDING_ONCHAIN,
-    SENT,
-    FAILED_RETRYABLE
+    PREPARED,
+    SUBMITTED,
+    CONFIRMED,
+    FAILED_RETRYABLE,
+    FAILED_FINAL
 }
 

@@ -19,8 +19,8 @@ public class CaseFileQueryService {
     }
 
     @Transactional(readOnly = true)
-    public List<CaseFileSummaryResponse> listCaseFiles() {
-        return repository.findAllSummaries().stream()
+    public List<CaseFileSummaryResponse> listCaseFiles(String organizationId, int limit, int offset) {
+        return repository.findSummaries(organizationId, limit, offset).stream()
             .map(record -> responseMapper.toSummaryResponse(
                 record,
                 repository.findNotificationScheduleByCaseFileId(record.id())))

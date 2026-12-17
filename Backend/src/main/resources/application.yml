@@ -4,9 +4,9 @@ spring:
   config:
     import: optional:file:.env[.properties]
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/mcfintech_notificaciones}
-    username: ${DATABASE_USERNAME:miscobros}
-    password: ${DATABASE_PASSWORD:miscobros_dev_password}
+    url: ${DATABASE_URL:}
+    username: ${DATABASE_USERNAME:}
+    password: ${DATABASE_PASSWORD:}
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -17,6 +17,12 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  forward-headers-strategy: none
+  max-http-request-header-size: 16KB
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
 
 management:
   endpoints:
@@ -31,6 +37,12 @@ management:
 miscobros:
   blockchain:
     enabled: ${BLOCKCHAIN_ENABLED:false}
+    confirmations: ${BLOCKCHAIN_CONFIRMATIONS:1}
+    connect-timeout-ms: 3000
+    read-timeout-ms: 3000
+    worker:
+      enabled: ${BLOCKCHAIN_WORKER_ENABLED:true}
+      delay-ms: ${BLOCKCHAIN_WORKER_DELAY_MS:5000}
     chain-id: ${BLOCKCHAIN_CHAIN_ID:${POLYGON_CHAIN_ID:80002}}
     rpc-url: ${BLOCKCHAIN_RPC_URL:${POLYGON_RPC_URL:}}
     registry-address: ${BLOCKCHAIN_NOTIFICATION_REGISTRY_ADDRESS:${BLOCKCHAIN_DEBT_REGISTRY_ADDRESS:${DEBT_REGISTRY_ADDRESS:}}}
@@ -39,12 +51,15 @@ miscobros:
     gas-limit: ${BLOCKCHAIN_GAS_LIMIT:${POLYGON_GAS_LIMIT:250000}}
     explorer-url: ${BLOCKCHAIN_EXPLORER_URL:}
   notifications:
+    manual-enabled: ${NOTIFICATION_MANUAL_ENABLED:false}
     delivery:
       provider: ${NOTIFICATION_PROVIDER:mock}
       portal-base-url: ${NOTIFICATION_PORTAL_BASE_URL:http://localhost:5173}
       enabled-channels: ${NOTIFICATION_ENABLED_CHANNELS:EMAIL}
       email-enabled: ${NOTIFICATION_EMAIL_ENABLED:true}
       sms-enabled: ${NOTIFICATION_SMS_ENABLED:false}
+      max-attempts: 5
+      sending-timeout-seconds: 300
     aws:
       region: ${AWS_REGION:eu-north-1}
       access-key-id: ${AWS_ACCESS_KEY_ID:}
@@ -65,8 +80,13 @@ miscobros:
       initial-delay-ms: ${NOTIFICATION_SIMULATION_INITIAL_DELAY_MS:15000}
       batch-size: ${NOTIFICATION_SIMULATION_BATCH_SIZE:50}
   security:
+    mode: ${SECURITY_MODE:jwt}
     oidc-issuer-uri: ${OIDC_ISSUER_URI:}
-    oidc-client-id: ${OIDC_CLIENT_ID:}
+    audience: ${OIDC_AUDIENCE:}
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+    rate-limit-enabled: true
+    requests-per-minute: 240
+    writes-per-minute: 60
   crypto:
     kms-key-id: ${KMS_KEY_ID:local-dev-key}
   billing:
