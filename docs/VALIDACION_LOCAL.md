@@ -1,5 +1,9 @@
 # Validación local — bloque 1
 
+> Registro histórico del bloque 1. Las versiones, cifras y situaciones pendientes de este
+> documento corresponden a ese momento, no al estado actual. Para los comandos y resultados
+> vigentes, consulta [CI.md](CI.md), [SEGURIDAD.md](SEGURIDAD.md) y el [README](../README.md).
+
 Este documento conserva los resultados del bloque 1. Los cambios posteriores de estados,
 secuencia explícita y recuperación están en [FIABILIDAD_NOTIFICACIONES.md](FIABILIDAD_NOTIFICACIONES.md).
 
@@ -278,4 +282,5 @@ docker compose -f infra/compose.validation.yml stop postgres
   Estos puntos pertenecen a los siguientes bloques de profesionalización.
 
 Los logs de esta ejecución se conservaron localmente en `.local-validation/logs/`, excluidos de
-Git. Los cambios permanecen en la rama de trabajo y no se han publicado en GitHub.
+Git. Al cerrar el bloque 1 los cambios permanecían en la rama de trabajo sin publicar;
+posteriormente se integraron y validaron en GitHub, como se documenta en [CI.md](CI.md).

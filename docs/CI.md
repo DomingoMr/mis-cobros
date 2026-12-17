@@ -130,7 +130,9 @@ del commit `59c2759` terminó correctamente en Ubuntu 24.04, con los cinco jobs 
 Los artefactos descargados confirman 153 pruebas con H2, 153 con PostgreSQL, 84 de
 frontend y 19 de contratos, todas sin fallos, errores ni omisiones. La integración
 completó 32 comprobaciones de entrega y 26 de JWT en 77 segundos, con limpieza
-confirmada de sus recursos. La rama publicada es `codex/notificaciones-bloque-4`.
+confirmada de sus recursos. Esa validación se realizó en la rama de trabajo
+`codex/notificaciones-bloque-4`. El estado vigente se consulta en
+[GitHub Actions](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml).
 
 No se ha incorporado Slither a este pipeline ni un análisis exhaustivo de dependencias
 Java. La cobertura de contratos no equivale a una auditoría de seguridad. Las

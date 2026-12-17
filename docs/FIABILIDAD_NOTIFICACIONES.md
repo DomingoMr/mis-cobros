@@ -1,5 +1,9 @@
 # Fiabilidad de notificaciones y registro blockchain
 
+> Este documento conserva la validación del bloque 2. Sus cifras de pruebas y referencias
+> de rama son históricas. La validación actual está en [CI.md](CI.md), y los controles
+> de autenticación y aislamiento añadidos después están en [SEGURIDAD.md](SEGURIDAD.md).
+
 Validación del bloque 2 · 17 de diciembre de 2026.
 
 Las medidas posteriores de autenticacion, aislamiento y dependencias se documentan en
@@ -86,8 +90,8 @@ recupera un rechazo por saldo cero con el mismo hash y verifica cierre revertido
 Consulta recibos y estado del contrato, sin interacción en navegador. Logs en
 `.local-validation/logs/`, excluidos de Git.
 
-Rama local: `codex/notificaciones-bloque-2`, conservando los cambios del bloque 1, sin commits
-ni publicación en GitHub.
+En el cierre del bloque 2 se trabajaba en `codex/notificaciones-bloque-2`, sin commits
+ni publicación. Los cambios se publicaron y validaron después; véase [CI.md](CI.md).
 
 ## Operación y alcance
 
@@ -99,5 +103,5 @@ inciertos del proveedor requieren revisión manual.
 La profundidad configurada no ofrece finalidad absoluta ni supervisión completa de reorganizaciones
 posteriores a `CONFIRMED`. El adaptador valida recibo, emisor, destino y bloque, pero confía en la
 dirección y ABI del contrato; no valida sus eventos específicos. El smoke sí comprueba su estado.
-Esta validación local no acredita operación en producción. Autenticación y aislamiento entre
-organizaciones corresponden al siguiente bloque de seguridad.
+Esta validación local no acredita operación en producción. La autenticación y el aislamiento
+entre organizaciones se implementaron después y se describen en [SEGURIDAD.md](SEGURIDAD.md).

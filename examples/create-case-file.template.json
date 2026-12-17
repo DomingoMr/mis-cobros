@@ -1,0 +1,32 @@
+{
+  "caseFile": {
+    "caseNumber": "DEMO-001",
+    "procedureType": "Comunicacion de prueba",
+    "documentCategory": "Documento de ejemplo",
+    "subject": "Expediente ficticio para demostracion",
+    "description": "Datos sinteticos. No corresponde a un procedimiento real.",
+    "responsibleUnit": "Unidad de demostracion",
+    "responsiblePerson": "Persona de prueba"
+  },
+  "recipient": {
+    "name": "Destinatario de prueba",
+    "taxId": "TEST-LOCAL",
+    "postalAddress": "Direccion ficticia",
+    "email": "recipient@example.invalid",
+    "phone": "+34000000000"
+  },
+  "sender": {
+    "administrationName": "Entidad ficticia",
+    "unitName": "Unidad de demostracion",
+    "email": "sender@example.invalid",
+    "phone": "+34000000000"
+  },
+  "communication": {
+    "title": "Comunicacion de prueba",
+    "body": "Contenido sintetico de una comunicacion sin efectos reales.",
+    "templateName": "Demo local",
+    "priority": "NORMAL",
+    "responseDeadline": "YYYY-MM-DD"
+  },
+  "evidenceNoticeAccepted": true
+}

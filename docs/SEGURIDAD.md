@@ -1,9 +1,14 @@
 # Seguridad y aislamiento entre organizaciones
 
+> Los controles descritos siguen formando parte de la aplicación. La evidencia de este
+> documento corresponde al bloque 3; la ejecución posterior en GitHub y los comandos de
+> validación actuales se encuentran en [CI.md](CI.md).
+
 Validación del bloque 3 · 17 de diciembre de 2026.
 
-Este documento describe los controles implementados y las pruebas locales completadas. La rama
-`codex/notificaciones-bloque-3` conserva los cambios sin commits nuevos ni publicación en GitHub.
+Este documento describe los controles implementados y las pruebas locales completadas en ese
+bloque. Se trabajó en `codex/notificaciones-bloque-3`; los cambios se publicaron posteriormente
+en GitHub y superaron los cinco jobs descritos en [CI.md](CI.md).
 
 ## Autenticación y autorización
 
