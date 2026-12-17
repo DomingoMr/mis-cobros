@@ -125,8 +125,13 @@ Evidencia local excluida de Git: `.local-validation/ci-integration-run2/summary.
 `.local-validation/logs/ci-runner-failure-checks.json`. Los resultados de cada componente
 están en `.local-validation/logs/ci-check-*.log`.
 
-Estos resultados son locales. La primera ejecución del workflow en Ubuntu de GitHub
-queda pendiente de publicar la rama; no se ha hecho commit ni push en este bloque.
+La [primera ejecución en GitHub](https://github.com/DomingoMr/mis-cobros/actions/runs/50137383286)
+del commit `59c2759` terminó correctamente en Ubuntu 24.04, con los cinco jobs en verde.
+Los artefactos descargados confirman 153 pruebas con H2, 153 con PostgreSQL, 84 de
+frontend y 19 de contratos, todas sin fallos, errores ni omisiones. La integración
+completó 32 comprobaciones de entrega y 26 de JWT en 77 segundos, con limpieza
+confirmada de sus recursos. La rama publicada es `codex/notificaciones-bloque-4`.
+
 No se ha incorporado Slither a este pipeline ni un análisis exhaustivo de dependencias
 Java. La cobertura de contratos no equivale a una auditoría de seguridad. Las
 limitaciones de proveedores, finalidad y despliegue están en
