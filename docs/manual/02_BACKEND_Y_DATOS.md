@@ -38,7 +38,7 @@ Los paquetes separan responsabilidades, pero no crean procesos ni fronteras de r
 | `commitment` | Serialización y cálculo de hashes/compromisos. |
 | `security` | Identidad, permisos, propiedad y restricciones de la demo. |
 
-Es defendible llamarlo **monolito organizado por funcionalidades y capas**. Llamarlo
+La estructura corresponde a un **monolito organizado por funcionalidades y capas**. Llamarlo
 «arquitectura hexagonal estricta» exigiría matices: por ejemplo, el servicio de creación
 recibe directamente un DTO del paquete API y los servicios usan clases concretas de
 persistencia. Hay interfaces útiles para blockchain y proveedores, pero no una separación
@@ -99,7 +99,7 @@ La base añade garantías estructurales como `NOT NULL`, claves únicas y el `CH
 la aceptación del aviso. Son defensas complementarias: validar un DTO no sustituye una
 restricción de base y una restricción de base no produce por sí sola un buen contrato HTTP.
 
-Un detalle defendible: `priority` tiene validaciones de texto y longitud, no un enum Java ni
+En el contrato de entrada, `priority` tiene validaciones de texto y longitud, no un enum Java ni
 una restricción SQL que admita exclusivamente tres prioridades. Los valores habituales de
 la interfaz no deben confundirse con una regla exhaustiva del backend.
 
@@ -108,8 +108,8 @@ la interfaz no deben confundirse con una regla exhaustiva del backend.
 El [`pom.xml`](../../Backend/pom.xml) contiene el starter de JPA y configuración de Hibernate.
 Sin embargo, la persistencia de esta aplicación usa `NamedParameterJdbcTemplate` y SQL
 explícito. No hay clases `@Entity`, repositorios `JpaRepository` ni relaciones ORM del modelo
-de expedientes. Decir en una entrevista «las entidades y sus asociaciones las persiste
-Hibernate» describiría una implementación distinta.
+de expedientes. La dependencia de Hibernate en el POM no implica que las entidades y sus
+asociaciones del dominio se persistan mediante un ORM.
 
 En [`CaseFileRepository`](../../Backend/src/main/java/com/miscobros/casefile/persistence/CaseFileRepository.java):
 
@@ -341,7 +341,7 @@ en esa operación. El detalle hace consultas separadas para expediente, calendar
 
 Una mejora sería cargar calendarios por lote para los IDs de la página y agruparlos en memoria,
 o calcular los contadores con una agregación SQL. No hay que afirmar que esos cambios ya estén.
-Para offsets grandes también puede estudiarse paginación por cursor usando fecha e ID.
+Para offsets grandes también puede evaluarse paginación por cursor usando fecha e ID.
 
 `@Transactional(readOnly = true)` delimita las consultas y expresa intención de lectura.
 No se configura un aislamiento superior para obtener una fotografía única de todas ellas.
@@ -452,7 +452,7 @@ La base del antiguo MVP de deudas no es un punto de partida intercambiable: el d
 de notificaciones utiliza su propia base. Los escenarios V5/V6/V7 aquí descritos pertenecen
 al esquema de notificaciones, no autorizan reutilizar cualquier base llamada `miscobros`.
 
-## 2.13. Preguntas de entrevista con respuestas razonadas
+## 2.13. Preguntas frecuentes y análisis de casos
 
 ### 1. ¿Por qué no basta con buscar primero la clave idempotente?
 
@@ -489,8 +489,8 @@ esas reglas. La implementación actual es un calendario operativo simplificado.
 
 ## 2.14. Ejercicios de comprensión
 
-Realiza primero la predicción sin mirar la solución. No ejecutar SQL de estudio en una base
-de clientes. Las consultas propuestas son de lectura y deben usarse en la demo con datos ficticios.
+Los casos relacionan condiciones iniciales con los resultados esperados. Las consultas propuestas
+son de lectura y deben usarse exclusivamente en la demo con datos ficticios, no en una base de clientes.
 
 ### Ejercicio A — reconstruir una creación persistida
 

@@ -4,8 +4,8 @@
 
 Este glosario reúne 50 términos utilizados en el código y en el manual. Las definiciones
 se refieren a esta aplicación: conocer el término no implica que cualquier variante de
-esa tecnología esté implementada. Para estudiar, intenta explicar primero cada término
-con un ejemplo del expediente y después comprueba la confusión indicada.
+esa tecnología esté implementada. Cada entrada relaciona el concepto con el comportamiento
+del expediente y precisa una confusión que conviene evitar.
 
 ## Backend y datos
 

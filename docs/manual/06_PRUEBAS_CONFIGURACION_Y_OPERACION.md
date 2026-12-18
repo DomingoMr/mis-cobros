@@ -323,11 +323,11 @@ reconciliación de proveedores y una política de confirmaciones adecuada a la r
 pendientes de despliegue y evolución, no capacidades implementadas que se puedan dar por hechas.
 
 Escalar a varias instancias tampoco consiste solo en duplicar el contenedor: el rate limit actual
-es local a cada proceso, el calendario y los workers requieren estudiar coordinación, y el firmante
+es local a cada proceso, el calendario y los workers requieren evaluar coordinación, y el firmante
 comparte reserva de nonces a través de la base. No se han publicado pruebas de carga ni un tamaño
 de infraestructura con el que prometer transacciones por segundo o un SLA.
 
-## 6.8. Cinco preguntas para defenderlo
+## 6.8. Cinco preguntas frecuentes de operación
 
 ### 1. «¿Por qué usas H2 si el sistema utiliza PostgreSQL?»
 
@@ -365,7 +365,7 @@ contrato autorizado. Necesitaría observar backlog y antigüedad de trabajos, er
 resultados inciertos y capacidad de recuperación. Esos indicadores serían evolución operativa;
 no hay dashboards/alertas de producción implementados que pueda enseñar como hechos.
 
-## 6.9. Tres ejercicios de estudio con solución
+## 6.9. Tres casos prácticos con solución
 
 Los ejercicios de lectura no cambian datos ni configuran proveedores. Ejecutar pruebas solo en
 los entornos dedicados de [CI.md](../CI.md), con mock; no utilizar bases o RPC de trabajo reales.
@@ -414,6 +414,6 @@ una biblioteca. Estas fuentes primarias amplían los conceptos generales:
 - [Mockito: instrumentación explícita Java 21+](https://github.com/mockito/mockito/blob/main/mockito-core/src/main/java/org/mockito/Mockito.java).
 - [Imagen oficial PostgreSQL: inicialización y PGDATA](https://github.com/docker-library/docs/blob/master/postgres/README.md).
 
-Para continuar el estudio, vuelve a los flujos de [datos](02_BACKEND_Y_DATOS.md),
+Para ampliar el análisis, consultar los flujos de [datos](02_BACKEND_Y_DATOS.md),
 [entrega](03_ENTREGA_Y_RECUPERACION.md), [blockchain](04_BLOCKCHAIN_Y_CRIPTOGRAFIA.md)
 y [seguridad/frontend](05_IDENTIDAD_SEGURIDAD_Y_FRONTEND.md) y relaciona cada garantía con su prueba.

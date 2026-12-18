@@ -1,11 +1,11 @@
 # 7. Decisiones y alternativas
 
-[Índice](../MANUAL_TECNICO.md) · [Guía de estudio](../GUIA_ESTUDIO_ENTREVISTAS.md)
+[Índice](../MANUAL_TECNICO.md) · [Recorridos técnicos](../RECORRIDOS_TECNICOS.md)
 
 Este capítulo sirve para contestar «¿por qué está hecho así?». Distingue el hecho observable
 de la justificación que podemos construir hoy. No presenta como acta histórica una motivación
-que el repositorio no registra. Una explicación defendible debe incluir el problema, el mecanismo,
-su coste, una alternativa y cuándo cambiarías de criterio.
+que el repositorio no registra. Cada decisión relaciona el problema, el mecanismo,
+su coste, una alternativa y las condiciones que justificarían un cambio.
 
 ## D01. Un backend modular en un proceso
 
@@ -34,7 +34,7 @@ un modelo de entidades y repositorios JPA implementando estos casos de uso.
 tareas programadas. Spring integra esas piezas, y el ecosistema Java incluye Web3j y los SDK
 de SES y Twilio empleados aquí. Java aporta tipos y modelos explícitos para esas fronteras;
 no hace automáticamente fiable la interacción externa. El coste incluye configuración,
-arranque y operación de la JVM, además de aprender el comportamiento de proxies y transacciones.
+arranque y operación de la JVM, además de tener en cuenta el comportamiento de proxies y transacciones.
 Otro backend como FastAPI o NestJS podría resolver el dominio: la comparación debe valorar
 experiencia del equipo, integraciones y operación, no afirmar que Java es siempre más rápido
 o que la arquitectura solo se puede implementar con Spring.
@@ -222,14 +222,13 @@ instancias, carga, proveedores, navegador con IdP y reorganizaciones, no por aum
 Fuentes: [workflow](../../.github/workflows/ci.yml), [runner](../../scripts/ci-integration.py)
 y [capítulo de pruebas](06_PRUEBAS_CONFIGURACION_Y_OPERACION.md).
 
-## Cómo utilizar estas decisiones en una conversación
+## Cómo aplicar estas decisiones a una modificación
 
-Responder primero al caso concreto, no al nombre de un patrón. Si te preguntan por qué no
-utilizaste Kafka, empieza por qué trabajo necesitas conservar y quién lo recupera. Si te preguntan
-por qué blockchain, empieza por qué dato externo se puede contrastar y quién confía en el operador.
+El análisis parte de un caso concreto. Para evaluar una cola como Kafka, identificar qué trabajo
+debe conservarse y quién lo recupera. Para evaluar el registro blockchain, precisar qué dato externo
+puede contrastarse y qué confianza requiere la declaración del operador.
 
-Una respuesta incompleta enumera tecnologías. Una respuesta útil conecta una ventana de fallo
-con una decisión, una prueba y un coste. Una respuesta madura también identifica el requisito
-que haría preferible otra alternativa.
+Relacionar la ventana de fallo con una decisión, una prueba y un coste. Identificar también el
+requisito que haría preferible otra alternativa.
 
-[Practicar con la guía de estudio y entrevistas](../GUIA_ESTUDIO_ENTREVISTAS.md).
+[Consultar los recorridos técnicos y casos prácticos](../RECORRIDOS_TECNICOS.md).

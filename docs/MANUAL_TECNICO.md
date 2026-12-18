@@ -3,8 +3,8 @@
 Este manual permite entender, mantener y explicar la aplicación. La primera lectura construye
 el mapa del sistema; los capítulos posteriores siguen las peticiones, las escrituras y las
 recuperaciones hasta las clases y pruebas que las implementan. La
-[guía de estudio y defensa técnica](GUIA_ESTUDIO_ENTREVISTAS.md) convierte esa lectura en ejercicios,
-explicaciones orales y simulacros de entrevista.
+[referencia de recorridos técnicos](RECORRIDOS_TECNICOS.md) desarrolla escenarios de ejecución,
+casos de fallo, preguntas frecuentes y comprobaciones locales.
 
 ## Qué encontrarás
 
@@ -21,7 +21,7 @@ razonar sobre su comportamiento, incluidos los resultados inesperados.
 | [5. Identidad, seguridad y frontend](manual/05_IDENTIDAD_SEGURIDAD_Y_FRONTEND.md) | ¿Cómo se conectan PKCE, JWT, organización, permisos, caché y acceso a expedientes? |
 | [6. Pruebas, configuración y operación](manual/06_PRUEBAS_CONFIGURACION_Y_OPERACION.md) | ¿Cómo se arranca, comprueba, diagnostica y prepara una evolución del sistema? |
 | [7. Decisiones y alternativas](manual/07_DECISIONES_Y_ALTERNATIVAS.md) | ¿Cómo justificar la implementación sin esconder sus costes ni inventar decisiones históricas? |
-| [Guía de estudio y entrevista](GUIA_ESTUDIO_ENTREVISTAS.md) | ¿Cómo pasar de reconocer los términos a demostrar comprensión sin consultar apuntes? |
+| [Recorridos técnicos](RECORRIDOS_TECNICOS.md) | ¿Cómo seguir los flujos, contrastar sus garantías y diagnosticar casos límite? |
 | [Glosario](manual/GLOSARIO.md) | ¿Qué significa cada término en esta implementación y con qué no debe confundirse? |
 
 ## Dos rutas de lectura
@@ -30,9 +30,9 @@ razonar sobre su comportamiento, incluidos los resultados inesperados.
 2–6 según el área que vayas a modificar. Antes de cambiar reintentos o estados, leer completos
 los capítulos 3 y 4. Las transiciones de la aplicación, el proveedor y el contrato son distintas.
 
-**Para estudiarlo y defenderlo:** seguir el orden 1–7 y las sesiones de la guía de estudio.
-Antes de mirar una solución, predecir el estado que quedará en PostgreSQL, en el proveedor y en
-la cadena. Después localizar el código que confirma o corrige esa predicción.
+**Para revisar el funcionamiento completo:** seguir el orden 1–7 y los recorridos técnicos.
+Relacionar el estado esperado en PostgreSQL, en el proveedor y en la cadena con el código que
+lo produce y las pruebas que lo contrastan.
 
 Los documentos anteriores siguen siendo referencias rápidas: [arquitectura](ARQUITECTURA_APLICACION.md),
 [API](API.md), [seguridad](SEGURIDAD.md), [fiabilidad](FIABILIDAD_NOTIFICACIONES.md),
@@ -68,13 +68,13 @@ y Hardhat local. Las lecturas de código y las consultas de diagnóstico no requ
 de proveedores reales. La configuración de un IdP, los envíos externos y la operación pública
 son asuntos distintos de la demo reproducible.
 
-## Qué deberías poder hacer al terminar
+## Resumen de los recorridos documentados
 
-1. Explicar el propósito del proyecto y dibujar sus componentes sin abrir el README.
+1. Identificar el propósito del proyecto y las responsabilidades de sus componentes.
 2. Seguir un alta desde el DTO hasta sus escrituras, su transacción y su recibo.
 3. Distinguir idempotencia HTTP, deduplicación de operaciones y recuperación de una difusión incierta.
 4. Predecir fallos parciales y justificar cuándo reintentar y cuándo conservar un resultado desconocido.
 5. Explicar qué verifica JWT, de dónde procede la organización y por qué los botones no autorizan.
 6. Diferenciar payload, digest, salt, compromiso, record ID, nonce y hash de transacción.
 7. Identificar límites concretos y proponer mejoras con su coste y una prueba de aceptación.
-8. Describir tu contribución real y las revisiones posteriores sin atribuir pruebas o garantías inexistentes.
+8. Distinguir comportamiento implementado, evidencias de pruebas y propuestas de evolución.

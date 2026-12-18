@@ -116,7 +116,7 @@ diagnósticos. [Alcance y avisos de dependencias](docs/CI.md#validación-y-lími
 
 El [manual técnico](docs/MANUAL_TECNICO.md) sigue la implementación desde el dominio y SQL hasta
 la recuperación de envíos, transacciones EVM, identidad y pruebas. Incluye decisiones, costes,
-referencias al código, ejemplos resueltos y una [guía de estudio y entrevistas](docs/GUIA_ESTUDIO_ENTREVISTAS.md).
+referencias al código, ejemplos resueltos y una [referencia de recorridos técnicos](docs/RECORRIDOS_TECNICOS.md).
 
 | Punto de entrada | Contenido |
 | --- | --- |

@@ -115,7 +115,7 @@ as workflow artifacts. [Scope and dependency findings](docs/CI.md#validación-y-
 
 The [technical handbook (Spanish)](docs/MANUAL_TECNICO.md) follows the implementation from domain
 and SQL through delivery recovery, EVM transactions, identity and tests. It includes trade-offs,
-code references, worked examples and a [study and interview guide](docs/GUIA_ESTUDIO_ENTREVISTAS.md).
+code references, worked examples and a [technical walkthrough reference](docs/RECORRIDOS_TECNICOS.md).
 
 | Start here | Focus |
 | --- | --- |

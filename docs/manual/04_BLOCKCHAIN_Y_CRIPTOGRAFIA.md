@@ -38,9 +38,9 @@ autorizado podría llamarlo directamente sin enviar un email. La regla «registr
 algún canal» pertenece al backend. Los roles del contrato restringen quién puede declarar el hecho,
 pero no convierten esa declaración en una prueba independiente del proveedor.
 
-Una defensa precisa sería: «Conservo un historial verificable de operaciones declaradas por el
-operador y compromisos de datos. Separo ese registro de la aceptación del proveedor y de una recepción
-o lectura, que este sistema no demuestra».
+El sistema conserva un historial verificable de operaciones declaradas por el operador y compromisos
+de datos. Ese registro se distingue de la aceptación del proveedor y de una recepción o lectura,
+que esta implementación no demuestra.
 
 ### EVM, RPC y Web3j en este proyecto
 
@@ -441,7 +441,7 @@ Las instrucciones operativas y variables exactas están en
 [despliegue](../../Blockchain/docs/DEPLOYMENT.md) y [demo](../DEMO.md).
 En los ejercicios de este capítulo no se despliega en redes públicas ni se utilizan fondos reales.
 
-## 4.12. Preguntas de entrevista con respuestas razonadas
+## 4.12. Preguntas frecuentes y análisis de casos
 
 ### 1. «¿Qué aporta blockchain frente a una tabla de auditoría?»
 
@@ -487,7 +487,7 @@ No es una garantía de finalidad absoluta. El worker deja de revisar ese trabajo
 Para otra red o un entorno con requisitos más fuertes definiría una política de finalidad,
 monitorización y recuperación específica; no bastaría con subir un número sin analizar la red.
 
-## 4.13. Ejercicios de estudio con solución
+## 4.13. Casos prácticos con solución
 
 Usa únicamente el código o la demo dedicada con mock y Hardhat. No modifiques bases de trabajo
 ni claves de producción. Los comandos de pruebas se ejecutan desde la raíz y seleccionan casos

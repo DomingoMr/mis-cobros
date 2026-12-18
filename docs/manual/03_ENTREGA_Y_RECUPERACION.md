@@ -5,8 +5,8 @@ el proveedor acepta solicitudes de email/SMS y una red EVM ejecuta las operacion
 Cada sistema puede responder tarde, fallar o completar su operación antes de que el backend reciba
 la respuesta. La aplicación conserva estados separados para no confundir esas situaciones.
 
-El objetivo de estudio es poder reconstruir un envío normal, localizar cada escritura en el código
-y explicar qué ocurre si el proceso se interrumpe entre dos pasos. No basta con afirmar que se usa
+El capítulo reconstruye un envío normal, localiza cada escritura en el código
+y explica qué ocurre si el proceso se interrumpe entre dos pasos. No basta con afirmar que se usa
 un «outbox»: hay que identificar qué se persiste, cuándo se confirma y qué incertidumbre permanece.
 
 ## 3.1. Mapa de lectura del código
@@ -43,8 +43,8 @@ envío al proveedor fuera de ellas.
 
 Hay una excepción que conviene conocer: durante la preparación blockchain se consulta el nonce
 pendiente y se prepara la transacción mientras se conserva el bloqueo del relayer en la transacción
-de base de datos. No debe defenderse el proyecto diciendo que **ninguna** lectura RPC ocurre dentro
-de una transacción. La difusión que produce efectos externos sí ocurre después de persistir la firma.
+de base de datos. Por tanto, algunas lecturas RPC sí ocurren dentro de una transacción.
+La difusión que produce efectos externos ocurre después de persistir la firma.
 
 ### Consistencia inmediata y convergencia posterior
 
@@ -374,12 +374,12 @@ procesos largos, pero «compensar» un email ya enviado no es deshacerlo.
 Son mejoras razonables para otro alcance: conciliación con estados del proveedor, callbacks
 verificados, observabilidad de colas y antigüedad de trabajo, timeouts operativos de todos los
 adaptadores, jitter y control de carga. El repositorio actual no implementa ese conjunto.
-La justificación defendible de la solución actual es hacer explícita la incertidumbre con un
-número manejable de componentes; no afirmar que otras tecnologías fueran innecesarias para siempre.
+La solución actual hace explícita la incertidumbre con un número manejable de componentes.
+Un cambio de alcance puede justificar otras tecnologías.
 
-## 3.14. Preguntas de entrevista con respuestas razonadas
+## 3.14. Preguntas frecuentes y análisis de casos
 
-### 1. «¿Por qué no englobaste base, SES y blockchain en un solo `@Transactional`?»
+### 1. «¿Por qué no se engloban base, SES y blockchain en un solo `@Transactional`?»
 
 Porque la transacción local no controla el efecto de SES ni el consenso de la red. Si el email se
 acepta y PostgreSQL revierte después, el email no desaparece. El proyecto confirma una reclamación
@@ -428,9 +428,9 @@ y solo queda evidencia on-chain pendiente, el cierre puede persistirse como `CLO
 su confirmación. Una pausa no cancela una llamada ya iniciada. Son tres comportamientos diferentes
 que conviene ilustrar con una secuencia temporal, no resumir como «todo está bloqueado».
 
-## 3.15. Ejercicios de estudio y soluciones
+## 3.15. Casos prácticos y resultados esperados
 
-### Ejercicio 1 — interpretar una secuencia sin mirar el contador
+### Ejercicio 1 — interpretar una secuencia a partir de sus estados por canal
 
 En una base de demo dedicada, consulta únicamente metadatos de estado:
 
@@ -510,5 +510,5 @@ comprueba que SES no reintenta internamente. La
 [migración V6](../../Backend/src/main/resources/db/migration/V6__durable_delivery_and_blockchain_work.sql)
 introduce columnas, restricciones e índices que hacen persistente esta coordinación.
 
-Estas fuentes son el respaldo del capítulo. Una respuesta sólida de entrevista conecta el escenario
-con un método, una condición SQL y una prueba concreta, y después expresa la limitación que permanece.
+Estas fuentes relacionan cada escenario con un método, una condición SQL y una prueba concreta,
+además de precisar la limitación que permanece.

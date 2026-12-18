@@ -365,7 +365,7 @@ SDK OIDC: **no se ha completado un login de navegador contra un IdP externo** co
 validación. No hay un pentest formal ni una demostración de aislamiento distribuido bajo carga.
 La [CI](../CI.md) explica el alcance y conserva la diferencia entre prueba y garantía operativa.
 
-## 5.16. Seis preguntas de entrevista con respuesta razonada
+## 5.16. Seis preguntas frecuentes con explicación técnica
 
 ### 1. «Ya he decodificado el JWT y veo org-a. ¿Por qué no puedo confiar en eso?»
 
@@ -409,7 +409,7 @@ la comprobación de titularidad se presenta como no encontrado. La propiedad imp
 todas las rutas de ID, incluido PDF y mutaciones, apliquen ese límite. La opacidad del UUID solo
 reduce adivinación, no reemplaza autorización ni constituye anonimato.
 
-## 5.17. Tres ejercicios de estudio con solución
+## 5.17. Tres casos prácticos con solución
 
 ### Ejercicio A — diagnostica respuestas sin ejecutar ataques
 

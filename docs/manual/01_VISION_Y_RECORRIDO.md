@@ -183,8 +183,8 @@ separando lo que sabe la aplicación de lo que pudo ocurrir fuera.
 | Qué muestra el navegador | `App`, `auth/runtime`, cliente HTTP | Pruebas frontend y contexto de seguridad. |
 | Qué contiene el PDF | `CaseFilePdfService` | Datos del detalle y pruebas PDF. |
 
-Las rutas completas se encuentran en cada capítulo. No memorizar solo el nombre de una clase:
-debes poder describir sus entradas, sus escrituras y qué sucede si falla.
+Las rutas completas se encuentran en cada capítulo. Para cada clase se identifican sus entradas,
+sus escrituras y el comportamiento ante fallos.
 
 ## 1.9 Cinco preguntas para comprobar el mapa
 
@@ -211,7 +211,7 @@ efecto. La política depende de qué se haya persistido y qué puede comprobar c
 
 ## 1.10 Ejercicio de reconstrucción
 
-Sin consultar el capítulo, dibujar tres columnas: PostgreSQL, proveedor y blockchain. Colocar en
+Organizar tres columnas: PostgreSQL, proveedor y blockchain. Colocar en
 ellas: UUID, email, salt, `SENT`, nonce reservado, compromiso, recibo y contador de avisos. Después
 marcar qué datos viajan entre sistemas y cuáles permanecen privados.
 

@@ -90,8 +90,8 @@ confirmaciones, reintentos, concurrencia y límites operativos.
 ## API y comprobaciones
 
 El [manual de backend y datos](../docs/manual/02_BACKEND_Y_DATOS.md) explica las transacciones,
-restricciones, calendario, consultas y PDF. La [guía de estudio](../docs/GUIA_ESTUDIO_ENTREVISTAS.md)
-propone ejercicios para seguir cada flujo y defender sus decisiones.
+restricciones, calendario, consultas y PDF. La [referencia de recorridos técnicos](../docs/RECORRIDOS_TECNICOS.md)
+documenta los flujos, sus resultados esperados y las decisiones que los condicionan.
 
 La [referencia HTTP](../docs/API.md) documenta rutas, permisos, payloads, errores,
 idempotencia y estados. La creación exige `Idempotency-Key`; el envío manual
