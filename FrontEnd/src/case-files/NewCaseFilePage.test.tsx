@@ -45,41 +45,70 @@ describe("NewCaseFilePage", () => {
     });
 
     const user = userEvent.setup();
+    const fillTextField = async (name: RegExp, value: string) => {
+      await user.click(screen.getByRole("textbox", { name }));
+      await user.paste(value);
+    };
     render(
       <TestAccess><MemoryRouter>
         <NewCaseFilePage />
       </MemoryRouter></TestAccess>,
     );
 
-    await user.type(screen.getByRole("textbox", { name: /Número de expediente/i }), "EXP-2026-0042");
-    await user.type(screen.getByRole("textbox", { name: /Asunto/i }), "Subsanación documental");
-    await user.type(screen.getByRole("textbox", { name: /Descripción del expediente/i }), "Expediente de prueba.");
-    await user.type(screen.getByRole("textbox", { name: /Unidad responsable/i }), "Servicio de Gestión Tributaria");
-    await user.type(screen.getByRole("textbox", { name: /^Responsable/i }), "María García");
-    await user.type(
-      screen.getByRole("textbox", { name: /Nombre o denominación social/i }),
-      "Empresa Ejemplo S.L.",
-    );
-    await user.type(screen.getByRole("textbox", { name: /DNI \/ NIE \/ CIF/i }), "B12345674");
-    await user.type(screen.getByRole("textbox", { name: /Dirección postal/i }), "Calle Ejemplo 12, 1A, 28001 Madrid");
-    await user.type(screen.getByRole("textbox", { name: /^Correo electrónico/i }), "destinatario@example.com");
-    await user.type(screen.getByRole("textbox", { name: /^Teléfono \*/i }), "600 000 000");
-    await user.type(screen.getByRole("textbox", { name: /Administración/i }), "Ayuntamiento de Madrid");
-    await user.type(screen.getByRole("textbox", { name: /Unidad emisora/i }), "Oficina de Atención Ciudadana");
-    await user.type(screen.getByRole("textbox", { name: /Correo de la unidad/i }), "notificaciones@administracion.es");
-    await user.type(screen.getByRole("textbox", { name: /Teléfono de la unidad/i }), "900 000 000");
-    await user.type(
-      screen.getByRole("textbox", { name: /Título de la comunicación/i }),
-      "Requerimiento de subsanación",
-    );
-    await user.type(
-      screen.getByRole("textbox", { name: /Contenido de la comunicación/i }),
-      "Se requiere la aportación de documentación.",
-    );
+    const responseDeadline = (screen.getByLabelText(/Fecha límite/i) as HTMLInputElement).value;
+    await fillTextField(/Número de expediente/i, "EXP-2026-0042");
+    await fillTextField(/Asunto/i, "Subsanación documental");
+    await fillTextField(/Descripción del expediente/i, "Expediente de prueba.");
+    await fillTextField(/Unidad responsable/i, "Servicio de Gestión Tributaria");
+    await fillTextField(/^Responsable/i, "María García");
+    await fillTextField(/Nombre o denominación social/i, "Empresa Ejemplo S.L.");
+    await fillTextField(/DNI \/ NIE \/ CIF/i, "B12345674");
+    await fillTextField(/Dirección postal/i, "Calle Ejemplo 12, 1A, 28001 Madrid");
+    await fillTextField(/^Correo electrónico/i, "destinatario@example.com");
+    await fillTextField(/^Teléfono \*/i, "600 000 000");
+    await fillTextField(/Administración/i, "Ayuntamiento de Madrid");
+    await fillTextField(/Unidad emisora/i, "Oficina de Atención Ciudadana");
+    await fillTextField(/Correo de la unidad/i, "notificaciones@administracion.es");
+    await fillTextField(/Teléfono de la unidad/i, "900 000 000");
+    await fillTextField(/Título de la comunicación/i, "Requerimiento de subsanación");
+    await fillTextField(/Contenido de la comunicación/i, "Se requiere la aportación de documentación.");
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: /Registrar evidencia/i }));
 
     expect(await screen.findByText(/Expediente registrado correctamente/i)).toBeInTheDocument();
+    expect(createCaseFileMock).toHaveBeenCalledTimes(1);
+    expect(createCaseFileMock).toHaveBeenCalledWith({
+      caseFile: {
+        caseNumber: "EXP-2026-0042",
+        procedureType: "Procedimiento administrativo común",
+        documentCategory: "Notificación",
+        subject: "Subsanación documental",
+        description: "Expediente de prueba.",
+        responsibleUnit: "Servicio de Gestión Tributaria",
+        responsiblePerson: "María García",
+      },
+      recipient: {
+        name: "Empresa Ejemplo S.L.",
+        taxId: "B12345674",
+        postalAddress: "Calle Ejemplo 12, 1A, 28001 Madrid",
+        email: "destinatario@example.com",
+        phone: "600000000",
+      },
+      sender: {
+        administrationName: "Ayuntamiento de Madrid",
+        unitName: "Oficina de Atención Ciudadana",
+        email: "notificaciones@administracion.es",
+        phone: "900000000",
+      },
+      communication: {
+        title: "Requerimiento de subsanación",
+        body: "Se requiere la aportación de documentación.",
+        templateName: "Requerimiento de subsanación",
+        priority: "NORMAL",
+        responseDeadline,
+      },
+      evidenceNoticeAccepted: true,
+    });
     expect(screen.getByRole("heading", { name: "Calendario de avisos" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "junio de 2026" })).toBeInTheDocument();
     expect(
