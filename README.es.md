@@ -1,15 +1,17 @@
-# MC Fintech Notificaciones
+# Notificaciones
 
 **Gestión de comunicaciones, intentos de envío recuperables y registros verificables en EVM.**
 
 [![CI](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml)
 
-[English](README.md) · [Español](README.es.md) · [Demo](docs/DEMO.md) · [API](docs/API.md) · [Arquitectura](docs/ARQUITECTURA_APLICACION.md)
+[English](README.md) · [Español](README.es.md) · [Índice técnico (inglés)](docs/README.md) · [Demo](docs/DEMO.md) · [API](docs/API.md) · [Arquitectura](docs/ARQUITECTURA_APLICACION.md)
 
 Aplicación Java/Spring Boot para gestionar expedientes administrativos, programar avisos por email
 y SMS y registrar su ciclo de vida mediante un contrato EVM. Los destinatarios y el contenido de
 las comunicaciones permanecen en PostgreSQL; el contrato almacena identificadores opacos,
 compromisos criptográficos y marcas de tiempo.
+
+El repositorio se identifica como `mis-cobros`; la interfaz conserva el nombre y el logo de MC FINTECH.
 
 El problema técnico principal es coordinar base de datos, proveedor de notificaciones y blockchain
 sin interpretar un timeout como envío fallido ni un hash de transacción como confirmación.

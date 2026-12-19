@@ -1,14 +1,16 @@
-# MC Fintech Notificaciones
+# Notificaciones
 
 **Notification workflows, reliable delivery attempts and verifiable EVM records.**
 
 [![CI](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml)
 
-[English](README.md) · [Español](README.es.md) · [Demo](docs/DEMO.md) · [API](docs/API.md) · [Architecture](docs/ARQUITECTURA_APLICACION.md)
+[English](README.md) · [Español](README.es.md) · [Documentation index](docs/README.md) · [Demo (Spanish)](docs/DEMO.md) · [API (Spanish)](docs/API.md) · [Architecture (Spanish)](docs/ARQUITECTURA_APLICACION.md)
 
 A Java/Spring Boot application for managing administrative case files, scheduling email/SMS
 reminders and recording their lifecycle on an EVM smart contract. Recipient details and message
 content stay in PostgreSQL; the contract stores opaque record IDs, commitments and timestamps.
+
+The repository identifier is `mis-cobros`. The web interface retains the MC FINTECH name and logo.
 
 The main engineering challenge is coordinating a database, a notification provider and a blockchain
 without treating a timeout as a failed delivery or a transaction hash as a confirmed transaction.
@@ -113,17 +115,20 @@ as workflow artifacts. [Scope and dependency findings](docs/CI.md#validación-y-
 
 ## Read the implementation
 
+The [documentation index](docs/README.md) maps the guides by topic and language. The root overview,
+contract guide and development guide are in English; the detailed application guides are in Spanish.
+
 The [technical handbook (Spanish)](docs/MANUAL_TECNICO.md) follows the implementation from domain
 and SQL through delivery recovery, EVM transactions, identity and tests. It includes trade-offs,
 code references, worked examples and a [technical walkthrough reference](docs/RECORRIDOS_TECNICOS.md).
 
-| Start here | Focus |
-| --- | --- |
-| [Backend](Backend/README.md) | API, application services, delivery adapters and durable blockchain work |
-| [Contracts](Blockchain/README.md) | Registry lifecycle, roles, events and tests |
-| [Frontend](FrontEnd/README.md) | Case management, access control and pending/error states |
-| [API reference](docs/API.md) | HTTP routes, payloads, permissions and error responses |
-| [Development guide](CONTRIBUTING.md) | Local changes, migrations and validation commands |
+| Start here | Focus | Language |
+| --- | --- | --- |
+| [Backend](Backend/README.md) | API, application services, delivery adapters and durable blockchain work | Spanish |
+| [Contracts](Blockchain/README.md) | Registry lifecycle, roles, events and tests | English |
+| [Frontend](FrontEnd/README.md) | Case management, access control and pending/error states | Spanish |
+| [API reference](docs/API.md) | HTTP routes, payloads, permissions and error responses | Spanish |
+| [Development guide](CONTRIBUTING.md) | Local changes, migrations and validation commands | English |
 
 ## Boundaries
 
