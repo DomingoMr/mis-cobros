@@ -135,3 +135,11 @@ local demonstration. The security and reliability documents describe those limit
 The default development database is `mcfintech_notificaciones`. Do not reuse the `miscobros`
 database: its schema is incompatible with the notification migrations. Transferring existing
 data requires an explicit migration plan.
+
+## Rights and third-party notices
+
+The application code is provided for technical evaluation under [LICENSE](LICENSE).
+Existing file-level licences, including the registry contract's MIT declaration,
+and third-party rights retain their own scope; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the contract, dependencies and
+MC FINTECH visual identity.

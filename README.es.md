@@ -136,3 +136,11 @@ automática. Los documentos de seguridad y fiabilidad detallan estos límites.
 La base de desarrollo es `mcfintech_notificaciones`. No reutilizar la base `miscobros`: su esquema
 es incompatible con las migraciones de notificaciones. Trasladar datos existentes requiere un
 plan de migración explícito.
+
+## Derechos y avisos de terceros
+
+El código de la aplicación se ofrece para evaluación técnica según [LICENSE](LICENSE).
+Las licencias ya declaradas por archivo, incluida la declaración MIT del contrato,
+y los derechos de terceros conservan su propio alcance.
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) detalla el contrato, las dependencias
+y la identidad visual de MC FINTECH.
