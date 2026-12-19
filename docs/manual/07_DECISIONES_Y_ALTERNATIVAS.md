@@ -2,9 +2,9 @@
 
 [Índice](../MANUAL_TECNICO.md) · [Recorridos técnicos](../RECORRIDOS_TECNICOS.md)
 
-Este capítulo sirve para contestar «¿por qué está hecho así?». Distingue el hecho observable
-de la justificación que podemos construir hoy. No presenta como acta histórica una motivación
-que el repositorio no registra. Cada decisión relaciona el problema, el mecanismo,
+Este capítulo documenta las decisiones de diseño y distingue los hechos observables de su
+justificación técnica a partir de la implementación. No presenta como acta histórica una
+motivación que el repositorio no registra. Cada decisión relaciona el problema, el mecanismo,
 su coste, una alternativa y las condiciones que justificarían un cambio.
 
 ## D01. Un backend modular en un proceso
@@ -45,8 +45,9 @@ SQL. Las transacciones Spring no necesitan que la persistencia se implemente con
 
 **Coste y alternativa.** Hay que mantener SQL, mapeos y consultas relacionadas. El listado tiene
 una consulta de resúmenes más consultas de calendario por expediente: un N+1 de JDBC. Cambiar a
-JPA no lo corrige automáticamente. Primero mediría consultas y probaría una carga agrupada de
-calendarios. También revisaría si el starter JPA aporta algo o se puede retirar con sus pruebas.
+JPA no lo corrige automáticamente. Evaluar una mejora requiere medir consultas y probar una carga
+agrupada de calendarios. También cabe revisar si el starter JPA aporta algo o se puede retirar
+con sus pruebas.
 Fuente: [repositorio](../../Backend/src/main/java/com/miscobros/casefile/persistence/CaseFileRepository.java)
 y [consultas](../../Backend/src/main/java/com/miscobros/casefile/application/CaseFileQueryService.java).
 

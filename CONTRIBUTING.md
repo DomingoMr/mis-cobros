@@ -5,7 +5,8 @@ application with a Java backend, an EVM contract and a React frontend. Technical
 and the interactive demo are currently written in Spanish.
 
 The [technical handbook](docs/MANUAL_TECNICO.md) explains the implementation, failure windows and
-trade-offs. Its [technical walkthrough guide](docs/RECORRIDOS_TECNICOS.md) includes worked questions and exercises.
+trade-offs. Its [technical walkthrough guide](docs/RECORRIDOS_TECNICOS.md) includes worked examples
+and failure scenarios.
 
 ## Find the relevant layer
 

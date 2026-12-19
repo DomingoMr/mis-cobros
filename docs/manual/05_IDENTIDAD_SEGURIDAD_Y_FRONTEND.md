@@ -367,19 +367,19 @@ La [CI](../CI.md) explica el alcance y conserva la diferencia entre prueba y gar
 
 ## 5.16. Seis preguntas frecuentes con explicación técnica
 
-### 1. «Ya he decodificado el JWT y veo org-a. ¿Por qué no puedo confiar en eso?»
+### 1. Decodificación y validación del JWT
 
-Porque decodificar es leer, no verificar quién emitió el contenido. Primero debo validar firma,
-issuer, audiencia y vigencia; después extraer la organización del principal validado. Incluso
-entonces comprobaré la pertenencia del expediente y los scopes. En el proyecto esos pasos están
+Decodificar permite leer el contenido, pero no verifica quién lo emitió. Primero se validan firma,
+issuer, audiencia y vigencia; después se extrae la organización del principal validado y se
+comprueban la pertenencia del expediente y los scopes. En el proyecto esos pasos están
 separados entre el decoder, los validadores, `CurrentIdentity` y `CaseFileAccess`.
 
 ### 2. «¿Por qué un token de escritura sin lectura recibe 403?»
 
 Porque los POST devuelven el detalle del expediente. Permitir escritura aislada abriría una vía
 indirecta de lectura. La regla es una propiedad de estas respuestas, no una ley universal de REST.
-Podría rediseñar comandos que no devuelvan datos, pero tendría que revisar el cliente y las reglas,
-no limitarme a quitar un scope de Spring Security.
+Un rediseño con comandos que no devuelvan datos exigiría revisar el cliente y las reglas,
+además de modificar los scopes de Spring Security.
 
 ### 3. «¿Mantener el token en memoria hace segura la SPA frente a XSS?»
 
@@ -395,12 +395,13 @@ abortan peticiones, se verifican generaciones incluso después de leer cuerpos y
 QueryClient de la identidad anterior. Hay pruebas tanto de respuestas HTTP tardías como de JSON
 que termina de parsearse después del logout. El aborto del cliente no garantiza rollback servidor.
 
-### 5. «Si tengo cinco réplicas, ¿sigue habiendo una cuota de 240 peticiones por organización?»
+### 5. Alcance de la cuota con varias réplicas
 
-No como cuota global: cada proceso tiene su mapa. Para exigir un presupuesto compartido necesitaría
+La cuota no es global: cada proceso tiene su mapa. Un presupuesto compartido requiere
 un mecanismo coordinado, por ejemplo un gateway o contador distribuido, con política de fallo y
-medidas frente a picos. Tampoco debo vender una cuota de aplicación como protección completa contra
-DDoS. Aquí se eligió una protección local acotada y comprobable, no se implementó esa infraestructura.
+medidas frente a picos. Una cuota de aplicación no constituye una protección completa contra
+DDoS. La implementación actual ofrece una protección local acotada y comprobable; no incorpora
+esa infraestructura distribuida.
 
 ### 6. «¿Por qué devolver 404 a alguien autenticado cuyo expediente pertenece a otra organización?»
 

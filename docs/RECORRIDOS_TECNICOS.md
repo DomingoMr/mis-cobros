@@ -111,8 +111,8 @@ en cada capa. **Criterio:** no presentar mock, cobertura o fixture JWKS como ope
 
 ### Recorrido 8 — Decisiones y alternativas
 
-Leer el [capítulo 7](manual/07_DECISIONES_Y_ALTERNATIVAS.md). Elegir cuatro decisiones y contestar:
-qué problema resuelven, cómo se implementan, qué cuestan y qué requisito haría preferible otra opción.
+Leer el [capítulo 7](manual/07_DECISIONES_Y_ALTERNATIVAS.md). Para cada decisión, registrar el problema
+que resuelve, su implementación, su coste y el requisito que haría preferible otra opción.
 Contrastar los escenarios de revisión del apartado 7.
 
 **Resultado del análisis:** registro de decisiones, alternativas y cuestiones pendientes.
@@ -152,12 +152,12 @@ PostgreSQL resuelve la persistencia operativa. El registro EVM permite contrasta
 de un firmante y un compromiso en una cadena compartida sin publicar el contenido completo. Eso
 tiene sentido si hay un requisito de comprobación independiente de esa referencia. No sustituye
 la verdad del contenido ni un acuse del destinatario, y añade coste, custodia, RPC y finalidad.
-Si nadie necesita esa comprobación independiente, evaluaría una solución con auditoría o registros
-firmados en vez de añadir blockchain por defecto.
+Si no existe ese requisito de comprobación independiente, una solución con auditoría o registros
+firmados es una alternativa que debe evaluarse antes de añadir blockchain.
 
 **Caso relacionado:** ¿quién puede mentir todavía? El operador puede declarar operaciones; el contrato
 no comprueba que SES/Twilio entregaron ni que el contenido original sea verdadero. El acceso a
-la base y al salt también forma parte de lo que necesitarías para contrastar el compromiso.
+la base y al salt también es necesario para contrastar el compromiso.
 
 </details>
 
@@ -177,14 +177,14 @@ frente a reinicios; tampoco sustituye la restricción de la base.
 
 </details>
 
-### P3. SES aceptó el mensaje, pero recibimos un timeout. ¿Reintentas?
+### P3. SES aceptó el mensaje, pero la aplicación recibe un timeout. ¿Qué ocurre?
 
 <details>
 <summary>Ver explicación y caso relacionado</summary>
 
-No deduciría que no se envió. La implementación clasifica resultados inciertos como
-`DELIVERY_UNKNOWN` y evita el reenvío automático. El intento persistido permite conservar qué
-se sabe. Para resolverlo sin duplicar, necesitaría una consulta o mecanismo idempotente fiable
+Un timeout no permite deducir que el mensaje no se envió. La implementación clasifica los
+resultados inciertos como `DELIVERY_UNKNOWN` y evita el reenvío automático. El intento persistido
+conserva qué se sabe. Resolverlo sin duplicar requiere una consulta o mecanismo idempotente fiable
 del proveedor, o una reconciliación operativa. Un rechazo conocido y una respuesta ausente son
 situaciones distintas.
 
@@ -311,25 +311,26 @@ y HTTP aportan evidencias distintas y sus sustituciones deben declararse.
 
 </details>
 
-### P12. Si solo puedes mejorar una cosa, ¿qué harías?
+### P12. ¿Cómo se priorizan las mejoras?
 
 <details>
 <summary>Ver explicación y caso relacionado</summary>
 
-Primero concretaría el requisito o fallo observado. Para latencia de listado, mediría el N+1
-y compararía una carga agrupada con el mismo conjunto de datos y prueba de pertenencia. Para
-operación con proveedores reales, priorizaría reconciliación de resultados desconocidos y su
-observabilidad. Para el contrato, la prioridad dependería de custodia, red y finalidad requerida.
+La prioridad depende del requisito o fallo observado. Para reducir la latencia del listado, el
+análisis requiere medir el N+1 y comparar una carga agrupada con el mismo conjunto de datos y
+prueba de pertenencia. La operación con proveedores reales exige reconciliación de resultados
+desconocidos y observabilidad. Para el contrato, la prioridad depende de custodia, red y
+finalidad requerida.
 Una lista de tecnologías nuevas no sustituye esa decisión.
 
-**Caso relacionado:** ¿cómo sabrías que mejoró? Definir una prueba de aceptación y una comparación
-medida; no inventar un porcentaje de rendimiento que no se ha observado.
+**Caso relacionado:** ¿cómo se comprueba la mejora? Mediante una prueba de aceptación y una
+comparación medida; un porcentaje de rendimiento requiere resultados observados.
 
 </details>
 
 ## 6. Casos prácticos de validación local
 
-Las prácticas utilizan exclusivamente la demo, mocks y Hardhat. El capítulo de cada área incluye
+Las comprobaciones utilizan exclusivamente la demo, mocks y Hardhat. El capítulo de cada área incluye
 más casos y resultados esperados. Para evitar efectos reales, no intercambiar una instancia externa
 por la local ni reutilizar una base de producción.
 

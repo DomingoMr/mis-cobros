@@ -1,8 +1,8 @@
 # 6. Pruebas, configuración y operación
 
 Este capítulo explica cómo construir, configurar y comprobar la aplicación, qué demuestra la
-CI y qué trabajo sigue siendo necesario para operarla fuera de la demo. Sirve para preparar
-un entorno y para responder con precisión a «¿cómo sabes que funciona?».
+CI y qué trabajo sigue siendo necesario para operarla fuera de la demo. Documenta la preparación
+del entorno, las evidencias de funcionamiento y el alcance de cada comprobación.
 
 La referencia de ejecución es [CI.md](../CI.md); el recorrido con la interfaz y las peticiones
 HTTP está en [DEMO.md](../DEMO.md). Aquí se explica el motivo de esas instrucciones. Los ejemplos
@@ -327,59 +327,60 @@ es local a cada proceso, el calendario y los workers requieren evaluar coordinac
 comparte reserva de nonces a través de la base. No se han publicado pruebas de carga ni un tamaño
 de infraestructura con el que prometer transacciones por segundo o un SLA.
 
-## 6.8. Cinco preguntas frecuentes de operación
+## 6.8. Alcance de la validación y la operación
 
-### 1. «¿Por qué usas H2 si el sistema utiliza PostgreSQL?»
+### 1. Uso complementario de H2 y PostgreSQL
 
 H2 permite feedback rápido sin un servidor externo y su modo PostgreSQL facilita reutilizar
-parte del SQL. No lo trato como un sustituto exacto: la misma suite se ejecuta sobre PostgreSQL
+parte del SQL. No es un sustituto exacto: la misma suite se ejecuta sobre PostgreSQL
 18 y las pruebas HTTP trabajan con una base real. La complementariedad es útil; una divergencia
 entre motores exige investigar la consulta, tipos y transacciones, no dar prioridad ciega al test rápido.
 
-### 2. «Tienes un 100% de cobertura: ¿qué garantía me da?»
+### 2. Alcance de la cobertura del contrato
 
 La cifra corresponde al contrato de esa revisión y a las dimensiones instrumentadas, no a toda
 la aplicación. Demuestra ejecución de código bajo las pruebas, no exhaustividad de estados ni
-seguridad. La complemento con pruebas de permisos, transacciones pendientes y revertidas,
-idempotencia, fallos de proveedor y validación de recibos. No la presento como una auditoría.
+seguridad. Se complementa con pruebas de permisos, transacciones pendientes y revertidas,
+idempotencia, fallos de proveedor y validación de recibos. No equivale a una auditoría de seguridad.
 
-### 3. «¿Has probado un login real y un SMS real?»
+### 3. Validación de identidad y proveedores externos
 
 El frontend implementa OIDC/PKCE, pero sus pruebas controlan el SDK y no completan un login con
 un IdP externo. El recorrido HTTP valida JWT firmados mediante un JWKS efímero real. La entrega
-de la demo es mock: prueba la coordinación y los estados de la aplicación, no aceptación de
-una cuenta Twilio/SES real ni recepción por una persona. Separar esas afirmaciones evita sobreprometer.
+de la demo es mock: prueba la coordinación y los estados de la aplicación, sin validar la aceptación
+por Twilio/SES ni la recepción por una persona. Son alcances de validación diferentes.
 
-### 4. «¿Cómo impedirías que los tests utilizaran credenciales del desarrollador?»
+### 4. Aislamiento del runner de integración
 
-El runner utiliza un entorno permitido, fuerza provider mock y red local, arranca el backend
-en un directorio privado y evita su `.env` habitual. Genera sus tokens, usa las cuentas públicas
-de Hardhat y crea bases nuevas. Publica una lista limitada de diagnósticos redactados. Esa es
-la implementación comprobable; no necesito afirmar que no puede existir ningún fallo de aislamiento.
+El runner limita las variables de entorno heredadas, fuerza el proveedor mock y usa la red local.
+Arranca el backend en un directorio privado y evita su `.env` habitual. Genera sus tokens, usa las
+cuentas públicas de Hardhat y crea bases nuevas. Publica una lista limitada de diagnósticos redactados. Esa es
+la implementación comprobable; estas medidas no garantizan la ausencia absoluta de fallos
+de aislamiento.
 
-### 5. «Si `health` está verde, ¿puedo considerar el servicio operativo?»
+### 5. Salud técnica e indicadores operativos
 
-No en el sentido de negocio completo. El endpoint permite verificar salud del contexto y
-componentes incluidos, pero no acredita un aviso recibido, un nonce sin conflictos ni un
-contrato autorizado. Necesitaría observar backlog y antigüedad de trabajos, errores, latencias,
-resultados inciertos y capacidad de recuperación. Esos indicadores serían evolución operativa;
-no hay dashboards/alertas de producción implementados que pueda enseñar como hechos.
+Un resultado correcto de `health` no acredita el funcionamiento de negocio completo. El endpoint
+permite verificar salud del contexto y de los componentes incluidos, pero no acredita un aviso
+recibido, un nonce sin conflictos ni un contrato autorizado. La evaluación operativa requiere
+observar backlog y antigüedad de trabajos, errores, latencias, resultados inciertos y capacidad
+de recuperación. Estos indicadores son una propuesta de evolución: no hay dashboards ni alertas de producción implementados.
 
 ## 6.9. Tres casos prácticos con solución
 
-Los ejercicios de lectura no cambian datos ni configuran proveedores. Ejecutar pruebas solo en
+El análisis de los casos siguientes no modifica datos ni configura proveedores. Ejecutar pruebas solo en
 los entornos dedicados de [CI.md](../CI.md), con mock; no utilizar bases o RPC de trabajo reales.
 
 ### A. Identificar qué se ejecuta realmente
 
-Sin arrancar procesos, abre el POM, [check.sh](../../scripts/check.sh) y el workflow. Responde:
+El POM, [check.sh](../../scripts/check.sh) y el workflow permiten comprobar, sin arrancar procesos:
 ¿`mvn verify` crea PostgreSQL? ¿La suite PG utiliza Testcontainers? ¿`all` ejecuta la integración?
 ¿Puede comenzar integración si frontend ha fallado?
 
 **Solución:** no; el contenedor PostgreSQL lo proporciona el servicio de CI/entorno, no un
 `PostgreSQLContainer` creado por los tests actuales. `all` incluye H2/frontend/contrato y deja
 PG e integración separados. El `needs` del quinto job requiere éxito de los cuatro componentes.
-Explica cada respuesta señalando el comando o campo correspondiente, no por memoria del nombre.
+Cada resultado puede contrastarse con el comando o campo correspondiente de esos archivos.
 
 ### B. Diagnosticar dos configuraciones que parecen equivalentes
 
@@ -394,15 +395,15 @@ y el worker blockchain se controlan por separado. No resolver el error activando
 
 ### C. Elegir evidencia para un fallo concreto
 
-Te piden demostrar que se recupera una respuesta RPC perdida y que otro usuario no lee un PDF
-ajeno. Localiza una prueba para cada preocupación y explica qué parte aún no cubre.
+La recuperación de una respuesta RPC perdida y el aislamiento de un PDF ajeno requieren pruebas
+distintas. El siguiente recorrido identifica la evidencia disponible y sus límites.
 
 **Solución:** [BlockchainOutboxTests](../../Backend/src/test/java/com/miscobros/blockchain/application/BlockchainOutboxTests.java)
 comprueba reutilización del trabajo/hash con cliente controlado; el smoke Hardhat aporta recibos
 y ejecución EVM local, sin cubrir una caída real de Polygon. [OrganizationAccessTests](../../Backend/src/test/java/com/miscobros/casefile/OrganizationAccessTests.java)
 y [smoke-security.py](../../scripts/smoke-security.py) comprueban separación por organización,
 incluido PDF, con JWT firmados. No prueban el aprovisionamiento correcto de pertenencias en un IdP
-externo. Para practicar esa evidencia, utiliza el runner dedicado descrito en la guía de CI.
+externo. Estas comprobaciones se ejecutan mediante el runner dedicado descrito en la guía de CI.
 
 ## Referencias para ampliar
 
