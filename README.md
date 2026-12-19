@@ -132,5 +132,6 @@ signature or a qualified timestamp. Configured confirmation depth is not absolut
 External IdP login, live SES/Twilio delivery and production operation are outside the automated
 local demonstration. The security and reliability documents describe those limits explicitly.
 
-The default development database is `mcfintech_notificaciones`. Do not reuse the former debt MVP's
-`miscobros` database: the notification schema is not an in-place migration of that earlier domain.
+The default development database is `mcfintech_notificaciones`. Do not reuse the `miscobros`
+database: its schema is incompatible with the notification migrations. Transferring existing
+data requires an explicit migration plan.

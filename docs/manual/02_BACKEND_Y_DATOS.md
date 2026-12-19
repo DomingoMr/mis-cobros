@@ -448,9 +448,9 @@ romper sus checksums. Una nueva modificación de esquema debe añadirse después
 con datos representativos; restaurar una copia de seguridad no es lo mismo que tener un
 script automático de rollback para toda migración.
 
-La base del antiguo MVP de deudas no es un punto de partida intercambiable: el desarrollo
-de notificaciones utiliza su propia base. Los escenarios V5/V6/V7 aquí descritos pertenecen
-al esquema de notificaciones, no autorizan reutilizar cualquier base llamada `miscobros`.
+El desarrollo utiliza la base `mcfintech_notificaciones`. La base `miscobros` tiene un esquema
+incompatible: sus datos necesitan un plan de migración explícito. Los escenarios V5/V6/V7 aquí
+descritos pertenecen al esquema de notificaciones y no cubren la conversión de esa otra base.
 
 ## 2.13. Preguntas frecuentes y análisis de casos
 

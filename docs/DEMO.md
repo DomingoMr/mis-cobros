@@ -21,8 +21,8 @@ mvn -f Backend/pom.xml package
 ```
 
 La base de esta demo es `mcfintech_notificaciones`, accesible solo desde este equipo en el puerto
-`5433`. No usar la antigua base `miscobros` del MVP de deudas. La integración automática usa otro
-servicio en `15433`; son recorridos independientes.
+`5433`. No reutilizar la base `miscobros`: su esquema es incompatible con las migraciones de
+notificaciones. La integración automática usa otro servicio en `15433`; son recorridos independientes.
 
 | Servicio | Dirección |
 | --- | --- |
@@ -159,7 +159,7 @@ Para rutas, permisos, respuestas y límites, consultar [API.md](API.md).
 | --- | --- |
 | Puerto ocupado | Detener la instancia propia o usar la integración desechable cuando los puertos estén libres. No detener servicios ajenos. |
 | Java anterior a 21 / Node distinto de 22 | Seleccionar las versiones antes de empaquetar y arrancar. En macOS el Java de Maven y el de `java` pueden diferir. |
-| Error Flyway/checksum | Utilizar la base nueva de notificaciones, no la base del MVP de deudas. No editar migraciones aplicadas. |
+| Error Flyway/checksum | Usar una base de notificaciones nueva para la demo; no reutilizar la base incompatible `miscobros`. No editar migraciones aplicadas. |
 | Hash pendiente o aviso bloqueado | Revisar nodo, dirección del contrato y transacción de creación; un hash aislado no demuestra confirmación. |
 | Hardhat reiniciado | Volver a desplegar y reiniciar la demo con la dirección nueva. Para repetir todo, usar una base nueva junto con la cadena nueva; los registros antiguos pertenecen a la cadena anterior. |
 | No aparecen emails/SMS | Es el resultado esperado del proveedor `mock`. |

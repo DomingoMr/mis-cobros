@@ -62,8 +62,8 @@ proporciona una frontera de atomicidad local y arbitra carreras que dos comproba
 en memoria no pueden resolver. Las migraciones registran cómo evoluciona el esquema.
 
 **Coste y alternativa.** También se heredan semántica de aislamiento, bloqueos y fallos de SQL.
-No se deben editar checksums aplicados ni asumir que la base antigua de deudas es una versión
-anterior compatible de notificaciones. Una base documental sería posible, pero habría que
+No se deben editar checksums aplicados ni tratar el esquema de la base `miscobros` como una
+versión anterior compatible de notificaciones. Una base documental sería posible, pero habría que
 replantear y verificar las mismas invariantes. V7 conserva datos antiguos en cuarentena en vez
 de inventar su titularidad. Fuentes: [migraciones](../../Backend/src/main/resources/db/migration)
 y [capítulo 2](02_BACKEND_Y_DATOS.md).

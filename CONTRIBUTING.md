@@ -29,8 +29,9 @@ changes, update [API.md](docs/API.md) and the typed frontend client together. Ke
 README versions aligned when setup commands or verified results change.
 
 Add new Flyway migrations after V7 instead of editing migrations that have already been applied
-to notification databases. The old debt application's database is a separate schema, not a
-starting point for notification migrations.
+to notification databases. Use the `mcfintech_notificaciones` database for development. The
+`miscobros` database has an incompatible schema and requires an explicit migration plan before
+its data can be used by this application.
 
 Preserve the distinction between provider acceptance, transaction submission and confirmation.
 Changes to retries need to consider lost responses and process interruption, not just explicit

@@ -133,5 +133,6 @@ ni un sello de tiempo cualificado. La profundidad de confirmación no garantiza 
 El login con IdP externo, SES/Twilio reales y la operación en producción quedan fuera de la demo
 automática. Los documentos de seguridad y fiabilidad detallan estos límites.
 
-La base de desarrollo es `mcfintech_notificaciones`. No reutilizar la base `miscobros` del anterior
-MVP de deudas: el esquema de notificaciones no es una migración in-place de aquel dominio.
+La base de desarrollo es `mcfintech_notificaciones`. No reutilizar la base `miscobros`: su esquema
+es incompatible con las migraciones de notificaciones. Trasladar datos existentes requiere un
+plan de migración explícito.

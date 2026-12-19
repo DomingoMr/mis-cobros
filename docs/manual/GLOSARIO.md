@@ -22,7 +22,7 @@ Ampliar en [Backend, dominio y persistencia](02_BACKEND_Y_DATOS.md).
 | **Aislamiento** | Regla que determina qué cambios concurrentes puede observar una transacción de base de datos. | `readOnly=true` no equivale a configurar un snapshot repetible de todas las consultas. |
 | **CAS / actualización condicional** | Patrón de cambiar una fila solo si conserva el estado esperado; el claim de un canal lo realiza con un `UPDATE ... WHERE status ...`. | No es necesariamente una instrucción CAS de CPU ni un bloqueo Java que cubra todas las instancias. |
 | **Idempotencia** | Repetir organización, clave y contenido devuelve el mismo expediente sin crear otra intención de alta. | No exige una respuesta HTTP idéntica en cada lectura ni una entrega externa «exactamente una vez». |
-| **Flyway** | Herramienta que aplica y registra las migraciones V1–V7 del esquema de notificaciones. | Validar su historial no verifica por sí solo todos los comportamientos del SQL ni permite reutilizar el esquema antiguo de deudas. |
+| **Flyway** | Herramienta que aplica y registra las migraciones V1–V7 del esquema de notificaciones. | Validar su historial no verifica por sí solo todos los comportamientos del SQL ni permite reutilizar el esquema incompatible de la base `miscobros`. |
 
 ## Entrega y recuperación
 

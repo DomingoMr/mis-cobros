@@ -132,7 +132,7 @@ y [BlockchainSubmissionService](../../Backend/src/main/java/com/miscobros/blockc
 
 | Grupo | Variables principales | Efecto o precaución |
 | --- | --- | --- |
-| Persistencia | `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` | Seleccionar una base de notificaciones, no la base del antiguo dominio de deudas. |
+| Persistencia | `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` | Seleccionar la base de notificaciones; el esquema de la base `miscobros` es incompatible. |
 | Acceso | `SECURITY_MODE`, `OIDC_ISSUER_URI`, `OIDC_AUDIENCE`, `CORS_ALLOWED_ORIGINS` | Identidad, audiencia esperada y orígenes exactos del navegador. |
 | Canales | `NOTIFICATION_PROVIDER`, `NOTIFICATION_ENABLED_CHANNELS`, `NOTIFICATION_EMAIL_ENABLED`, `NOTIFICATION_SMS_ENABLED` | `aws` selecciona SES y Twilio; solo `mock` simula la entrega. |
 | Disparadores | `NOTIFICATION_MANUAL_ENABLED`, `NOTIFICATION_SIMULATION_ENABLED` | Control manual y ejecución de nuevos envíos programados, independientes entre sí. |
@@ -188,7 +188,9 @@ Además, los scripts del entrypoint inicializan un directorio de datos vacío: m
 
 Flyway aplica las migraciones versionadas y mantiene su historial/checksum. Cambiar una
 migración aplicada puede impedir el arranque: una evolución nueva necesita otra migración.
-Las V1–V5 del MVP de notificaciones no son un upgrade in-place de la antigua base de deudas.
+Las migraciones V1–V5 inicializan el esquema de notificaciones; no convierten el esquema
+incompatible de la base `miscobros`. Para trasladar sus datos hace falta un plan de migración explícito.
+
 La V6 incorpora recuperación durable y la V7 delimita organizaciones, dejando históricos en
 `legacy-unassigned` sin atribuirlos automáticamente a un usuario.
 
