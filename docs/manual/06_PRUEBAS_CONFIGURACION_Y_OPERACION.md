@@ -231,7 +231,7 @@ es evidencia de uso.
 ### Resultados que sí se pueden citar
 
 La evidencia histórica está en [CI.md](../CI.md) y en la
-[CI de `main` verificada](https://github.com/DomingoMr/mis-cobros/actions/runs/50147047743).
+[CI de `main` verificada](https://github.com/DomingoMr/verifiable-notifications/actions/runs/50147047743).
 Los resultados de referencia son **153 pruebas backend**, ejecutadas una vez con H2 y otra
 con PostgreSQL, **84 frontend**, **19 del contrato**, **32 comprobaciones HTTP de entrega**
 y **26 de JWT**. No son 306 pruebas backend diferentes. Una comprobación smoke puede incluir

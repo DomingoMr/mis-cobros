@@ -2,7 +2,7 @@
 
 **Notification workflows, reliable delivery attempts and verifiable EVM records.**
 
-[![CI](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml)
+[![CI](https://github.com/DomingoMr/verifiable-notifications/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DomingoMr/verifiable-notifications/actions/workflows/ci.yml)
 
 [English](README.md) · [Español](README.es.md) · [Documentation index](docs/README.md) · [Demo (Spanish)](docs/DEMO.md) · [API (Spanish)](docs/API.md) · [Architecture (Spanish)](docs/ARQUITECTURA_APLICACION.md)
 
@@ -10,7 +10,7 @@ A Java/Spring Boot application for managing administrative case files, schedulin
 reminders and recording their lifecycle on an EVM smart contract. Recipient details and message
 content stay in PostgreSQL; the contract stores opaque record IDs, commitments and timestamps.
 
-The repository identifier is `mis-cobros`. The web interface retains the MC FINTECH name and logo.
+The repository identifier is `verifiable-notifications`. The web interface retains the MC FINTECH name and logo.
 
 The main engineering challenge is coordinating a database, a notification provider and a blockchain
 without treating a timeout as a failed delivery or a transaction hash as a confirmed transaction.
@@ -72,7 +72,7 @@ and Docker Compose for the dedicated local database. No Python packages are requ
 From a fresh clone, run at the repository root:
 
 ```bash
-git clone https://github.com/DomingoMr/mis-cobros.git notification-evidence
+git clone https://github.com/DomingoMr/verifiable-notifications.git notification-evidence
 cd notification-evidence
 docker compose -f infra/compose.validation.yml up -d --wait postgres
 bash scripts/check.sh all
@@ -98,7 +98,7 @@ Java 21 must be selected through `JAVA_HOME` or `PATH`; select Node 22 before ru
 
 ## Verified behavior
 
-[GitHub Actions](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml) runs five jobs:
+[GitHub Actions](https://github.com/DomingoMr/verifiable-notifications/actions/workflows/ci.yml) runs five jobs:
 backend/H2, backend/PostgreSQL, frontend, contracts and integration.
 
 | Check | Verified result |
@@ -109,7 +109,7 @@ backend/H2, backend/PostgreSQL, frontend, contracts and integration.
 | Delivery integration | 32 checks, including pending mining, retry recovery and reverted close |
 | JWT integration | 26 checks for token validation, permissions, organization isolation and input limits |
 
-These are results from the [verified CI run](https://github.com/DomingoMr/mis-cobros/actions/runs/50137383286),
+These are results from the [verified CI run](https://github.com/DomingoMr/verifiable-notifications/actions/runs/50137383286),
 not performance or production-usage figures. JUnit, coverage and integration diagnostics are available
 as workflow artifacts. [Scope and dependency findings](docs/CI.md#validación-y-límites).
 

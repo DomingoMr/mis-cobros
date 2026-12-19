@@ -2,7 +2,7 @@
 
 **Gestión de comunicaciones, intentos de envío recuperables y registros verificables en EVM.**
 
-[![CI](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml)
+[![CI](https://github.com/DomingoMr/verifiable-notifications/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DomingoMr/verifiable-notifications/actions/workflows/ci.yml)
 
 [English](README.md) · [Español](README.es.md) · [Índice técnico (inglés)](docs/README.md) · [Demo](docs/DEMO.md) · [API](docs/API.md) · [Arquitectura](docs/ARQUITECTURA_APLICACION.md)
 
@@ -11,7 +11,7 @@ y SMS y registrar su ciclo de vida mediante un contrato EVM. Los destinatarios y
 las comunicaciones permanecen en PostgreSQL; el contrato almacena identificadores opacos,
 compromisos criptográficos y marcas de tiempo.
 
-El repositorio se identifica como `mis-cobros`; la interfaz conserva el nombre y el logo de MC FINTECH.
+El repositorio se identifica como `verifiable-notifications`; la interfaz conserva el nombre y el logo de MC FINTECH.
 
 El problema técnico principal es coordinar base de datos, proveedor de notificaciones y blockchain
 sin interpretar un timeout como envío fallido ni un hash de transacción como confirmación.
@@ -73,7 +73,7 @@ y Docker Compose para la base dedicada. No se necesitan paquetes Python adiciona
 Desde un clon nuevo, ejecutar en la raíz:
 
 ```bash
-git clone https://github.com/DomingoMr/mis-cobros.git notification-evidence
+git clone https://github.com/DomingoMr/verifiable-notifications.git notification-evidence
 cd notification-evidence
 docker compose -f infra/compose.validation.yml up -d --wait postgres
 bash scripts/check.sh all
@@ -99,7 +99,7 @@ Seleccionar Java 21 mediante `JAVA_HOME` o `PATH`, y Node 22 antes de utilizar n
 
 ## Comportamiento verificado
 
-[GitHub Actions](https://github.com/DomingoMr/mis-cobros/actions/workflows/ci.yml) ejecuta cinco jobs:
+[GitHub Actions](https://github.com/DomingoMr/verifiable-notifications/actions/workflows/ci.yml) ejecuta cinco jobs:
 backend/H2, backend/PostgreSQL, frontend, contratos e integración.
 
 | Comprobación | Resultado verificado |
@@ -110,7 +110,7 @@ backend/H2, backend/PostgreSQL, frontend, contratos e integración.
 | Integración de avisos | 32 comprobaciones: minado pendiente, recuperación de rechazos y cierre revertido, entre otras |
 | Integración JWT | 26 comprobaciones de tokens, permisos, organizaciones y límites de entrada |
 
-Son resultados de la [ejecución de CI verificada](https://github.com/DomingoMr/mis-cobros/actions/runs/50137383286),
+Son resultados de la [ejecución de CI verificada](https://github.com/DomingoMr/verifiable-notifications/actions/runs/50137383286),
 no métricas de rendimiento ni de uso en producción. Los artefactos incluyen JUnit, cobertura y
 diagnósticos. [Alcance y avisos de dependencias](docs/CI.md#validación-y-límites).
 

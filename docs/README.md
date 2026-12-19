@@ -5,7 +5,7 @@
 Notificaciones coordinates administrative case files, email/SMS delivery attempts and EVM records.
 This index identifies the guides by topic and language. The English project overview includes
 local verification commands; the detailed application documentation is in Spanish.
-The repository identifier is `mis-cobros`, and the interface retains the MC FINTECH branding.
+The repository identifier is `verifiable-notifications`, and the interface retains the MC FINTECH branding.
 
 ## Start with the task
 
